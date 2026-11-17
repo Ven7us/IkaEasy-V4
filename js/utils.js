@@ -189,11 +189,21 @@ export async function addToLeftMenu(image, title, toBottom, quick_menu = false) 
     $js_viewCityMenu.append($menuSlot);
   }
 
+  // A new background view (city / island / world) creates the page object again and asks for the same
+  // slots, which used to stack duplicate tabs. Reuse our own slot instead; callers bind click again.
+  const owner = chrome.runtime.id;
+  const $existing = $menuSlot.children(`li[data-ikaeasy-owner="${owner}"]`).filter((i, el) => $(el).children('.image').hasClass(image));
+  if ($existing.length) {
+    $existing.slice(1).remove();
+    return $existing.first().off('click');
+  }
+
   let quickMenu = quick_menu ? 'no-transition' : '';
 
   const Render = await import('./helper/templater.js');
   const tpl = await Render.default('utils-leftSlot', {index: $('li', $menuSlot).length, title: title, image: image, transition: quickMenu});
   let $li = $(tpl);
+  $li.attr('data-ikaeasy-owner', owner);
 
   if (toBottom) {
     $menuSlot.append($li);
@@ -328,6 +338,11 @@ export function _modifyLANGUAGES () {
 }
 
 export function sendNotification(title, body, params) {
+  const options = Front.ikaeasyData && Front.ikaeasyData.options;
+  if (options && options.notification_enabled === false) {
+    return;
+  }
+
   let pre = {
     domain: getServerDomain(),
     world: getServerWorld(),

@@ -60,8 +60,12 @@ class Module extends Parent {
             "update_time": nowTime
         });
 
-        await Front.ikaeasyData.ajaxUpdateAllCities();
-        await Front.ikaeasyData.ajaxUpdatePalace();
+        try {
+            await Front.ikaeasyData.ajaxUpdateAllCities();
+            await Front.ikaeasyData.ajaxUpdatePalace();
+        } catch (e) {
+            console.warn('[IkaEasy] Resources sync failed', e);
+        }
         this.draw();
         this.startDrawTimer();
     }

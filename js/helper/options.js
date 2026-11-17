@@ -60,6 +60,7 @@ class Options {
             ],
 
             'option._notification': [
+                'notification_enabled',
                 'notification_wait_no_interaction',
                 'notification_building_complete',
                 'notification_building_complete_prevent',

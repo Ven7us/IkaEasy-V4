@@ -6,7 +6,8 @@ import { Movements, Resources } from '../../const.js';
 class Page extends Parent {
 
     init() {
-        this.ikariamPremiumToggle(['#setPremiumTransports']);
+        // only the mercenary ships are premium; the box also holds the cargo ship and Freighter sliders
+        this.ikariamPremiumToggle(['#setPremiumTransports .premiumTransporters', '#setPremiumTransports .js_premiumTransporterDescription']);
 
         this.moveTransportBtn($('#mission .costsTotal'));
         this.addTransportButtons();

@@ -49,6 +49,8 @@ class Checker {
                         return;
                     }
 
+                    // master switch: events are still processed, nothing is shown
+                    Notification.muted = (this.getOptions(data.options, 'notification_enabled') === false);
                     let requireInteraction = !this.getOptions(data.options, 'notification_wait_no_interaction');
                     let needSave = [];
 
@@ -71,6 +73,8 @@ class Checker {
                     }
                 }
             }
+
+            Notification.muted = false;
 
             if (_.size(saveData) > 0) {
                 chrome.storage.local.set(saveData);

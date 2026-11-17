@@ -1,0 +1,14 @@
+/* Transport screen: ship capacity line and amount-button hints (js/page/tpl/transport.js).
+   The amount buttons themselves use the old IkaEasy row layout from ikaeasy.css (.ikaeasy-transport-wrap .ikaeasy_resource). */
+
+#transport .ie-tr-shipinfo {
+    margin: 6px 10px 2px; padding: 4px 8px; font-size: 11px; line-height: 15px;
+    background: #fdf7dd; border: 1px dotted #e4b873; border-radius: 3px; color: #542c0f;
+}
+#transport .ie-tr-muted { color: #8b6b45; }
+#transport .ie-tr-warn { color: #b05a00; }
+
+#transport .ie-tr-amounts a.button.ie-tr-freighter { margin-left: 4px !important; }
+#transport .ie-tr-hint { clear: both; margin: 0 0 4px 40px; font-size: 11px; color: #b05a00; }
+#transport .ie-tr-hint a { font-weight: bold; text-decoration: underline; }
+.direction_rtl #transport .ie-tr-hint { margin-left: 0; margin-right: 40px; }

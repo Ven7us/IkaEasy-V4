@@ -2,6 +2,7 @@ const STORE_KEY_SENDED_NOTIFICATIONS = 'sended_notifications';
 
 class IkaeasyNotification {
     constructor() {
+        this.muted = false;
         chrome.notifications.onClicked.addListener(this.onClicked.bind(this));
     }
 
@@ -70,6 +71,10 @@ class IkaeasyNotification {
     }
 
     send(notificationId, title, message, requireInteraction) {
+        if (this.muted) {
+            return;
+        }
+
         if (typeof notificationId !== 'string') {
             notificationId = JSON.stringify(notificationId);
         }

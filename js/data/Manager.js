@@ -245,14 +245,19 @@ class Manager extends Events {
         return data;
     }
 
+    // One city failing must not stop the others (and must not leave the Resources tab spinning).
     async ajaxUpdateAllCities(){
         for(const city of this.ownCities){
-            await city.ajaxUpdate();
+            try {
+                await city.ajaxUpdate();
+            } catch (e) {
+                console.warn(`[IkaEasy] Could not refresh city #${city.cityId}`, e);
+            }
         }
     }
     async ajaxUpdatePalace(){
         const capitalCity = this.getCapitalCity();
-        if(capitalCity.buildings.palace && capitalCity.buildings.palace[0]){
+        if(capitalCity && capitalCity.buildings && capitalCity.buildings.palace && capitalCity.buildings.palace[0]){
             await HttpClient.ikariam('/', {
                 view: 'palace',
                 cityId: capitalCity.cityId,
