@@ -1,0 +1,901 @@
+/**
+ * Military dashboard data service (read only).
+ *
+ * Retrieval: plain ajax GET view requests (?view=...&ajax=1) relative to the current
+ * origin, so they go through whatever session the page uses (including a page served from localhost).
+ * Never sends action requests, never touches cookies.
+ *
+ * Authoritative sources (no double counting):
+ *   stationed   -> view=cityMilitary per location (own / occupied / deployed cities)
+ *   moving      -> view=militaryAdvisor  (viewScriptParams.militaryAndFleetMovements)
+ *   production  -> view=barracks / view=shipyard per own city
+ *   battles     -> movements in an engaged state + view=militaryAdvisorCombatList
+ *
+ * Enable debug logging with: localStorage.setItem('ikaeasy_military_debug', '1')
+ */
+import { CityType, Military, UnitIds, Buildings } from '../const.js';
+import { execute_js, getInt, parseTimeString } from '../utils.js';
+
+const CACHE_TTL = 5 * 60 * 1000;
+const REQUEST_GAP = 400;
+const REQUEST_TIMEOUT = 20000;
+
+export const LAND_UNITS = [
+    Military.HOPLITE, Military.STEAM_GIANT, Military.SPEARMAN, Military.SWORDSMAN, Military.SLINGER,
+    Military.ARCHER, Military.GUNNER, Military.BATTERING_RAM, Military.CATAPULT, Military.MORTAR,
+    Military.GYROCOPTER, Military.BALLOON_BOMBADIER, Military.COOK, Military.DOCTOR, Military.SPARTAN
+];
+
+export const NAVY_UNITS = [
+    Military.RAM_SHIP, Military.FLAME_THROWER, Military.STEAM_RAM, Military.BALLISTA_SHIP,
+    Military.CATAPULT_SHIP, Military.MORTAR_SHIP, Military.ROCKET_SHIP, Military.SUBMARINE,
+    Military.PADDLE_SPEED_SHIP, Military.BALLOON_CARRIER, Military.TENDER
+];
+
+export const UNIT_NAMES = {
+    phalanx: 'Hoplite', steamgiant: 'Steam Giant', spearman: 'Spearman', swordsman: 'Swordsman',
+    slinger: 'Slinger', archer: 'Archer', marksman: 'Sulphur Carabineer', ram: 'Battering Ram',
+    catapult: 'Catapult', mortar: 'Mortar', gyrocopter: 'Gyrocopter', bombardier: 'Balloon-Bombardier',
+    cook: 'Cook', medic: 'Doctor', spartan: 'Spartan', barbarian: 'Barbarian',
+    ship_ram: 'Ram Ship', ship_flamethrower: 'Fire Ship', ship_steamboat: 'Steam Ram',
+    ship_ballista: 'Ballista Ship', ship_catapult: 'Catapult Ship', ship_mortar: 'Mortar Ship',
+    ship_rocketship: 'Rocket Ship', ship_submarine: 'Diving Boat', ship_paddlespeedship: 'Paddle Speedboat',
+    ship_ballooncarrier: 'Balloon Carrier', ship_tender: 'Tender'
+};
+
+// Same column order the existing cityMilitary page parser relies on (fallback only).
+const CITY_MILITARY_LAND_ORDER = {
+    1: Military.HOPLITE, 2: Military.STEAM_GIANT, 3: Military.SPEARMAN, 4: Military.SWORDSMAN,
+    5: Military.SLINGER, 6: Military.ARCHER, 7: Military.GUNNER, 8: Military.BATTERING_RAM,
+    10: Military.CATAPULT, 11: Military.MORTAR, 12: Military.GYROCOPTER, 13: Military.BALLOON_BOMBADIER,
+    14: Military.COOK, 15: Military.DOCTOR, 16: Military.SPARTAN
+};
+const CITY_MILITARY_NAVY_ORDER = {
+    1: Military.FLAME_THROWER, 2: Military.STEAM_RAM, 3: Military.RAM_SHIP, 4: Military.CATAPULT_SHIP,
+    5: Military.BALLISTA_SHIP, 6: Military.MORTAR_SHIP, 7: Military.ROCKET_SHIP, 8: Military.SUBMARINE,
+    10: Military.PADDLE_SPEED_SHIP, 11: Military.BALLOON_CARRIER, 12: Military.TENDER
+};
+
+const MISSIONS = {
+    deployarmy: { label: 'Troop deployment', branch: 'land' },
+    deploynavy: { label: 'Fleet deployment', branch: 'navy' },
+    plunder: { label: 'Pillage', branch: 'land' },
+    occupy: { label: 'Occupation', branch: 'land' },
+    blockade: { label: 'Blockade', branch: 'navy' },
+    defend: { label: 'Defend city', branch: 'land' },
+    defend_port: { label: 'Defend port', branch: 'navy' },
+    piracyRaid: { label: 'Piracy raid', branch: 'navy' },
+    transport: { label: 'Transport', branch: 'navy' },
+    trade: { label: 'Trade', branch: 'navy' },
+    colonize: { label: 'Colonization', branch: 'navy' }
+};
+const CIVILIAN_MISSIONS = ['transport', 'trade', 'colonize'];
+
+const KNOWN_UNITS = new Set([...LAND_UNITS, ...NAVY_UNITS]);
+
+export const Relationship = Object.freeze({
+    OWN: 'own',
+    OCCUPIED: 'occupied',
+    ALLY: 'ally',
+    OTHER: 'other'
+});
+
+function log(...args) {
+    let enabled = false;
+    try {
+        enabled = localStorage.getItem('ikaeasy_military_debug') === '1';
+    } catch (e) {}
+
+    if (enabled) {
+        console.debug('[IkaEasy Military]', ...args);
+    }
+}
+
+function toInt(v) {
+    if (typeof v === 'number') {
+        return Math.floor(v);
+    }
+
+    return getInt(String(v || ''));
+}
+
+function isNavyUnit(type) {
+    return type.indexOf('ship_') === 0;
+}
+
+function unitTypeFromClass(cls) {
+    cls = String(cls || '');
+    const m = cls.match(/\bs(\d{3})\b/);
+    if (m && UnitIds[m[1]]) {
+        return UnitIds[m[1]];
+    }
+
+    return cls.split(/\s+/).find(t => KNOWN_UNITS.has(t) || t === 'ship_transport') || null;
+}
+
+function unitTypeFromElement(el) {
+    const nodes = [el, ...el.querySelectorAll('[class]')];
+    for (const node of nodes) {
+        const type = unitTypeFromClass(node.getAttribute('class'));
+        if (type) {
+            return type;
+        }
+    }
+
+    return null;
+}
+
+export function emptyUnits() {
+    return { land: {}, navy: {} };
+}
+
+function addUnit(target, type, cnt) {
+    if (!type || !cnt || type === 'ship_transport') {
+        return;
+    }
+
+    const branch = isNavyUnit(type) ? 'navy' : 'land';
+    target[branch][type] = (target[branch][type] || 0) + cnt;
+}
+
+export function sumUnits(units) {
+    return _.sum(_.values(units.land)) + _.sum(_.values(units.navy));
+}
+
+export function relationshipOf(cityId) {
+    const city = Front.data.cities[`city_${cityId}`];
+    if (!city) {
+        return null;
+    }
+
+    switch (city.relationship) {
+        case CityType.OWN: return Relationship.OWN;
+        case CityType.OCCUPATION: return Relationship.OCCUPIED;
+        case CityType.DEPLOYMENT: return Relationship.ALLY;
+        default: return Relationship.OTHER;
+    }
+}
+
+/* ------------------------------------------------------------------ */
+/* Request layer                                                       */
+/* ------------------------------------------------------------------ */
+
+let queue = Promise.resolve();
+let lastRequestAt = 0;
+
+function updateActionRequest(token) {
+    // Keep the page in sync exactly like navigation.handle_updateGlobalData does.
+    if (typeof token !== 'string' || !/^[A-Za-z0-9]+$/.test(token)) {
+        return;
+    }
+
+    Front.data.actionRequest = token;
+    execute_js(`ikariam.model.actionRequest='${token}';`);
+}
+
+function doRequest(params) {
+    const query = $.param(_.assign({}, params, { ajax: 1, actionRequest: Front.data.actionRequest }));
+    log('request view', params.view, params.cityId ? `city ${params.cityId}` : '');
+
+    return new Promise((resolve, reject) => {
+        $.ajax({
+            url: `?${query}`,
+            type: 'GET',
+            dataType: 'text',
+            timeout: REQUEST_TIMEOUT,
+            success: (text) => {
+                let json;
+                try {
+                    json = JSON.parse(text);
+                } catch (e) {
+                    reject(new Error('Unexpected response from game (session expired or local server not ready?)'));
+                    return;
+                }
+
+                if (!Array.isArray(json)) {
+                    reject(new Error('Unexpected response format'));
+                    return;
+                }
+
+                const commands = {};
+                json.forEach((c) => {
+                    if (Array.isArray(c) && c.length === 2 && typeof c[0] === 'string' && !(c[0] in commands)) {
+                        commands[c[0]] = c[1];
+                    }
+                });
+
+                const global = commands.updateGlobalData;
+                if (global) {
+                    updateActionRequest(global.actionRequest);
+                }
+
+                resolve({ raw: text, commands, fetchedAt: _.now(), serverTime: findServerTime(commands) });
+            },
+            error: (xhr, status) => {
+                reject(new Error(`Request failed (${status || xhr.status})`));
+            }
+        });
+    });
+}
+
+// Serialised + spaced out so we never burst the server (other tabs may be busy at the same time).
+function request(params) {
+    const run = async () => {
+        const wait = lastRequestAt + REQUEST_GAP - _.now();
+        if (wait > 0) {
+            await new Promise(r => setTimeout(r, wait));
+        }
+
+        try {
+            return await doRequest(params);
+        } finally {
+            lastRequestAt = _.now();
+        }
+    };
+
+    const p = queue.then(run, run);
+    queue = p.catch(() => {});
+    return p;
+}
+
+function findServerTime(commands) {
+    const candidates = [commands.updateGlobalData, commands.updateGlobalData && commands.updateGlobalData.headerData];
+    for (const c of candidates) {
+        if (c && toInt(c.time) > 1e9) {
+            return toInt(c.time);
+        }
+    }
+
+    return null;
+}
+
+function serverNowSec() {
+    const offset = Front.data.serverTimeOffset;
+    if (typeof offset === 'number' && Math.abs(offset) < 86400000) {
+        return (_.now() - offset) / 1000;
+    }
+
+    return _.now() / 1000;
+}
+
+// Converts a server unix timestamp to a local ms timestamp, compensating clock skew.
+function serverToLocal(serverTs, serverNow, fetchedAt) {
+    if (!serverTs) {
+        return null;
+    }
+
+    if (serverNow) {
+        return fetchedAt + (serverTs - serverNow) * 1000;
+    }
+
+    return _.now() + (serverTs - serverNowSec()) * 1000;
+}
+
+function changeViewHtml(resp, view) {
+    const cv = resp.commands.changeView;
+    if (!Array.isArray(cv) || typeof cv[1] !== 'string') {
+        throw new Error(`No ${view} content in response`);
+    }
+
+    return cv;
+}
+
+function parseHtml(html) {
+    // DOMParser does not execute scripts or load images.
+    return new DOMParser().parseFromString(`<div id="ie-mil-root">${html}</div>`, 'text/html');
+}
+
+/* ------------------------------------------------------------------ */
+/* Cache                                                               */
+/* ------------------------------------------------------------------ */
+
+const cache = {
+    garrison: {},     // cityId -> entry
+    production: {},   // cityId -> entry
+    movements: null,
+    combats: null
+};
+
+function fresh(entry) {
+    return entry && entry.status === 'ok' && (_.now() - entry.at) < CACHE_TTL;
+}
+
+/* ------------------------------------------------------------------ */
+/* Locations / stationed units                                         */
+/* ------------------------------------------------------------------ */
+
+export function getLocations() {
+    const list = [];
+    _.each(Front.data.cities, (city, key) => {
+        if (key.indexOf('city_') !== 0) {
+            return;
+        }
+
+        const rel = relationshipOf(city.id);
+        if (!rel || city.relationship === CityType.FOREIGN) {
+            return;
+        }
+
+        list.push({
+            id: parseInt(city.id),
+            name: city.name,
+            coords: city.coords || '',
+            relationship: rel
+        });
+    });
+
+    return list;
+}
+
+function parseCityMilitary(html) {
+    const doc = parseHtml(html);
+    const units = emptyUnits();
+    let found = false;
+
+    [['#tabUnits', CITY_MILITARY_LAND_ORDER], ['#tabShips', CITY_MILITARY_NAVY_ORDER]].forEach(([sel, fallbackOrder]) => {
+        const tab = doc.querySelector(sel);
+        if (!tab) {
+            return;
+        }
+
+        let tabFound = false;
+        tab.querySelectorAll('table.militaryList').forEach((table) => {
+            const countRow = table.querySelector('tr.count');
+            if (!countRow) {
+                return;
+            }
+
+            const titleRow = [...table.querySelectorAll('tr')].find(tr => tr !== countRow && unitTypeFromElement(tr));
+            if (!titleRow) {
+                return;
+            }
+
+            const heads = [...titleRow.children];
+            const counts = [...countRow.children];
+            const shift = counts.length - heads.length; // align from the right if the label columns differ
+
+            heads.forEach((cell, i) => {
+                const type = unitTypeFromElement(cell);
+                const countCell = counts[i + shift];
+                if (type && countCell) {
+                    tabFound = true;
+                    addUnit(units, type, toInt(countCell.textContent));
+                }
+            });
+        });
+
+        if (!tabFound) {
+            // Fall back to the fixed column order used by js/page/tpl/cityMilitary.js
+            const tds = tab.querySelectorAll('.militaryList .count td');
+            _.each(fallbackOrder, (type, idx) => {
+                if (tds[idx]) {
+                    tabFound = true;
+                    addUnit(units, type, toInt(tds[idx].textContent));
+                }
+            });
+        }
+
+        found = found || tabFound;
+    });
+
+    if (!found) {
+        throw new Error('Could not read the unit table (game layout changed?)');
+    }
+
+    return units;
+}
+
+function storeActionPoints(cityId, resp) {
+    const header = resp.commands.updateGlobalData && resp.commands.updateGlobalData.headerData;
+    if (!header || typeof header.maxActionPoints === 'undefined') {
+        return;
+    }
+
+    const city = Front.ikaeasyData.getCity(cityId);
+    city._data.maxActionPoints = toInt(header.maxActionPoints);
+    city.save();
+}
+
+export async function loadGarrison(location, force = false) {
+    const prev = cache.garrison[location.id];
+    if (!force && (fresh(prev) || (prev && prev.status === 'loading'))) {
+        return prev;
+    }
+
+    const entry = cache.garrison[location.id] = {
+        status: 'loading',
+        at: prev ? prev.at : 0,
+        units: prev ? prev.units : null,
+        error: null
+    };
+
+    try {
+        const resp = await request({
+            view: 'cityMilitary',
+            activeTab: 'tabUnits',
+            cityId: location.id,
+            currentCityId: location.id
+        });
+
+        const units = parseCityMilitary(changeViewHtml(resp, 'cityMilitary')[1]);
+        log(`city ${location.id}: parsed ${sumUnits(units)} units`);
+
+        if (location.relationship === Relationship.OWN) {
+            storeActionPoints(location.id, resp);
+        }
+
+        // Keep the existing per-city military store in sync for own cities.
+        if (location.relationship === Relationship.OWN) {
+            const mil = Front.ikaeasyData.getCity(location.id).military;
+            mil.units = _.assign({}, units.land, units.navy);
+            Front.ikaeasyData.save();
+        }
+
+        _.assign(entry, { status: 'ok', at: _.now(), units, error: null });
+    } catch (e) {
+        log(`city ${location.id}: parser/request failure`, e.message);
+        _.assign(entry, { status: 'error', error: e.message });
+    }
+
+    return entry;
+}
+
+export function getGarrison(cityId) {
+    return cache.garrison[cityId] || null;
+}
+
+/* ------------------------------------------------------------------ */
+/* Movements                                                           */
+/* ------------------------------------------------------------------ */
+
+function extractMovementUnits(mov) {
+    const units = emptyUnits();
+    let transports = 0;
+
+    const visit = (arr) => {
+        _.each(arr, (u) => {
+            if (!u || typeof u !== 'object') {
+                return;
+            }
+
+            const type = unitTypeFromClass(u.cssClass || u.class || u.type || '');
+            const cnt = toInt(u.amount !== undefined ? u.amount : u.count);
+            if (type === 'ship_transport') {
+                transports += cnt;
+            } else {
+                addUnit(units, type, cnt);
+            }
+        });
+    };
+
+    [mov.army, mov.fleet].forEach((group) => {
+        if (group && typeof group === 'object') {
+            _.each(group, (v) => {
+                if (Array.isArray(v)) {
+                    visit(v);
+                }
+            });
+        }
+    });
+
+    if (Array.isArray(mov.units)) {
+        visit(mov.units);
+    }
+
+    return { units, transports };
+}
+
+function normalizeMovement(mov, serverNow, fetchedAt) {
+    const ev = mov.event || {};
+    const missionKey = String(ev.missionIconClass || '').trim();
+    const missionInfo = MISSIONS[missionKey] || null;
+    const { units, transports } = extractMovementUnits(mov);
+
+    const armyAmount = toInt(mov.army && mov.army.amount);
+    const fleetAmount = toInt(mov.fleet && mov.fleet.amount);
+    const landCount = _.sum(_.values(units.land));
+    const navyCount = _.sum(_.values(units.navy));
+
+    let branch = missionInfo ? missionInfo.branch : null;
+    if (landCount && !navyCount) {
+        branch = 'land';
+    } else if (navyCount && !landCount) {
+        branch = 'navy';
+    } else if (landCount && navyCount) {
+        branch = 'mixed';
+    } else if (!branch) {
+        branch = armyAmount ? 'land' : 'navy';
+    }
+
+    const returning = !!(ev.isFleetReturning || toInt(ev.isReturning));
+    const state = toInt(ev.missionState);
+    const origin = mov.origin || {};
+    const target = mov.target || {};
+
+    const departure = toInt(ev.startTime || mov.startTime || mov.departureTime);
+
+    return {
+        id: ev.id,
+        missionKey,
+        missionLabel: missionInfo ? missionInfo.label : (ev.missionText || 'Unknown mission'),
+        missionText: ev.missionText || '',
+        state,
+        returning,
+        engaged: !returning && state > 2,
+        hostile: !!mov.isHostile,
+        own: !!mov.isOwnArmyOrFleet,
+        sameAlliance: !!mov.isSameAlliance,
+        civilian: CIVILIAN_MISSIONS.indexOf(missionKey) > -1,
+        branch,
+        origin: {
+            cityId: toInt(origin.cityId),
+            name: origin.name || '?',
+            avatarName: origin.avatarName || '',
+            islandId: toInt(origin.islandId),
+            relationship: relationshipOf(origin.cityId)
+        },
+        target: {
+            cityId: toInt(target.cityId),
+            name: target.name || '?',
+            avatarName: target.avatarName || '',
+            islandId: toInt(target.islandId),
+            relationship: relationshipOf(target.cityId)
+        },
+        arrival: serverToLocal(toInt(mov.eventTime), serverNow, fetchedAt),
+        departure: departure ? serverToLocal(departure, serverNow, fetchedAt) : null,
+        armyAmount,
+        fleetAmount,
+        transports,
+        units,
+        unitCount: (landCount + navyCount) || (armyAmount + Math.max(fleetAmount - transports, 0))
+    };
+}
+
+function isMilitaryMovement(m) {
+    if (m.hostile) {
+        return true;
+    }
+
+    if (m.civilian) {
+        return sumUnits(m.units) > 0 || m.armyAmount > 0;
+    }
+
+    return true;
+}
+
+export async function loadMovements(force = false) {
+    const prev = cache.movements;
+    if (!force && (fresh(prev) || (prev && prev.status === 'loading'))) {
+        return prev;
+    }
+
+    const entry = cache.movements = {
+        status: 'loading',
+        at: prev ? prev.at : 0,
+        list: prev ? prev.list : null,
+        error: null
+    };
+
+    try {
+        let raw, serverNow = null, fetchedAt = _.now();
+
+        // Reuse what the game already delivered when the military advisor is open.
+        if (!force && Front.tpl === 'militaryAdvisor' && Front.viewData && Array.isArray(Front.viewData.militaryAndFleetMovements)) {
+            raw = Front.viewData.militaryAndFleetMovements;
+            log('movements reused from open military advisor');
+        } else {
+            const resp = await request({
+                view: 'militaryAdvisor',
+                currentCityId: Front.data.cities.selectedCityId
+            });
+
+            const cv = changeViewHtml(resp, 'militaryAdvisor');
+            const params = cv[2] && cv[2].viewScriptParams;
+            if (!params || !Array.isArray(params.militaryAndFleetMovements)) {
+                throw new Error('Movement list not found in military advisor response');
+            }
+
+            raw = params.militaryAndFleetMovements;
+            serverNow = resp.serverTime;
+            fetchedAt = resp.fetchedAt;
+        }
+
+        const list = raw.map(m => normalizeMovement(m, serverNow, fetchedAt)).filter(isMilitaryMovement);
+        log(`movements: ${raw.length} total, ${list.length} military`);
+
+        _.assign(entry, { status: 'ok', at: _.now(), list, error: null });
+    } catch (e) {
+        log('movements failure', e.message);
+        _.assign(entry, { status: 'error', error: e.message });
+    }
+
+    return entry;
+}
+
+export function getMovements() {
+    return cache.movements;
+}
+
+/* ------------------------------------------------------------------ */
+/* Production                                                          */
+/* ------------------------------------------------------------------ */
+
+function parseBatch(container) {
+    const units = emptyUnits();
+    [...container.children].filter(el => el.classList.contains('army_wrapper')).forEach((w) => {
+        const type = unitTypeFromElement(w);
+        const label = w.querySelector('.unitcounttextlabel');
+        addUnit(units, type, toInt(label ? label.textContent : ''));
+    });
+
+    return units;
+}
+
+function findCountdown(raw, anchor) {
+    const re = /enddate\\?["']?\s*:\s*\\?["']?(\d{9,11})/g;
+    const found = [];
+    let m;
+    while ((m = re.exec(raw))) {
+        found.push({ index: m.index, end: parseInt(m[1]) });
+    }
+
+    if (!found.length) {
+        return null;
+    }
+
+    let best = found[0];
+    const anchorIdx = raw.indexOf(anchor);
+    if (anchorIdx > -1) {
+        best = _.minBy(found, f => Math.abs(f.index - anchorIdx));
+    } else if (found.length > 1) {
+        return null;
+    }
+
+    const cur = raw.slice(Math.max(0, best.index - 400), best.index + 400).match(/currentdate\\?["']?\s*:\s*\\?["']?(\d{9,11})/);
+    return { end: best.end, current: cur ? parseInt(cur[1]) : null };
+}
+
+function parseProduction(resp, kind) {
+    const html = changeViewHtml(resp, kind)[1];
+    const doc = parseHtml(html);
+    const list = doc.querySelector('#unitConstructionList');
+    if (!list) {
+        return [];
+    }
+
+    const items = [];
+    const countdown = findCountdown(resp.raw, 'buildCountDown');
+    const serverNow = (countdown && countdown.current) || resp.serverTime;
+
+    items.push({
+        current: true,
+        units: parseBatch(list),
+        endsAt: countdown ? serverToLocal(countdown.end, serverNow, resp.fetchedAt) : null,
+        approx: false
+    });
+
+    [...list.children].filter(el => el.classList.contains('constructionBlock')).forEach((block) => {
+        const span = block.querySelector(':scope > h4 span');
+        let ms = 0;
+        try {
+            ms = span ? parseTimeString(span.textContent.trim()) : 0;
+        } catch (e) {}
+
+        items.push({
+            current: false,
+            units: parseBatch(block),
+            endsAt: ms > 0 ? resp.fetchedAt + ms : null,
+            approx: true
+        });
+    });
+
+    return items.filter(i => sumUnits(i.units) > 0);
+}
+
+function cachedTraining(cityId, kind) {
+    const mil = Front.ikaeasyData.getCity(cityId).military;
+    const type = kind === 'barracks' ? 'units' : 'ships';
+    return _.filter(mil.training, t => t.type === type && t.time > _.now()).map((t, i) => {
+        const units = emptyUnits();
+        _.each(t.units, (cnt, unit) => addUnit(units, unit, toInt(cnt)));
+        return { current: i === 0, units, endsAt: t.time, approx: true };
+    });
+}
+
+export async function loadProduction(cityId, force = false) {
+    const prev = cache.production[cityId];
+    if (!force && (fresh(prev) || (prev && prev.status === 'loading'))) {
+        return prev;
+    }
+
+    const entry = cache.production[cityId] = {
+        status: 'loading',
+        at: prev ? prev.at : 0,
+        queues: prev ? prev.queues : [],
+        error: null
+    };
+
+    try {
+        const city = Front.ikaeasyData.getCity(cityId);
+        if (!city.buildings) {
+            throw new Error('Building positions unknown - open this city once (or sync the Resources tab)');
+        }
+
+        const queues = [];
+        const errors = [];
+        const targets = [];
+        _.each([Buildings.BARRACKS, Buildings.SHIPYARD], (kind) => {
+            _.each(city._data.buildings[kind] || [], b => targets.push({ kind, position: b.position }));
+        });
+
+        for (const t of targets) {
+            try {
+                const resp = await request({
+                    view: t.kind,
+                    cityId,
+                    position: t.position,
+                    currentCityId: cityId
+                });
+
+                const items = parseProduction(resp, t.kind);
+                log(`city ${cityId} ${t.kind}: ${items.length} queued batches`);
+                queues.push({ kind: t.kind, position: t.position, items, cached: false });
+            } catch (e) {
+                log(`city ${cityId} ${t.kind} failure`, e.message);
+                const items = cachedTraining(cityId, t.kind);
+                queues.push({ kind: t.kind, position: t.position, items, cached: true, error: e.message });
+                errors.push(`${t.kind}: ${e.message}`);
+            }
+        }
+
+        _.assign(entry, {
+            status: errors.length && errors.length === targets.length ? 'error' : 'ok',
+            at: _.now(),
+            queues,
+            hasBarracks: targets.some(t => t.kind === Buildings.BARRACKS),
+            hasShipyard: targets.some(t => t.kind === Buildings.SHIPYARD),
+            error: errors.length ? errors.join('; ') : null
+        });
+    } catch (e) {
+        _.assign(entry, { status: 'error', error: e.message });
+    }
+
+    return entry;
+}
+
+export function getProduction(cityId) {
+    return cache.production[cityId] || null;
+}
+
+/* ------------------------------------------------------------------ */
+/* Combat list                                                         */
+/* ------------------------------------------------------------------ */
+
+function battleKind(text) {
+    if (/\b(sea|naval|fleet|port|ship)/i.test(text)) {
+        return 'sea';
+    }
+
+    if (/\b(land|army|city|town)/i.test(text)) {
+        return 'land';
+    }
+
+    return 'unknown';
+}
+
+export async function loadCombats(force = false) {
+    const prev = cache.combats;
+    if (!force && (fresh(prev) || (prev && prev.status === 'loading'))) {
+        return prev;
+    }
+
+    const entry = cache.combats = { status: 'loading', at: prev ? prev.at : 0, list: prev ? prev.list : null, error: null };
+
+    try {
+        const resp = await request({
+            view: 'militaryAdvisorCombatList',
+            currentCityId: Front.data.cities.selectedCityId
+        });
+
+        const doc = parseHtml(changeViewHtml(resp, 'militaryAdvisorCombatList')[1]);
+        const list = [];
+        doc.querySelectorAll('#combatList tbody tr').forEach((tr) => {
+            const subject = tr.querySelector('.subject');
+            const onclick = (subject && subject.getAttribute('onclick')) || tr.getAttribute('onclick') || '';
+            const idMatch = onclick.match(/(?:detailedCombatId|combatId)=(\d+)/);
+            if (!idMatch) {
+                return;
+            }
+
+            const dateEl = tr.querySelector('.date');
+            const subjectText = (subject ? subject.textContent : tr.textContent).replace(/\s+/g, ' ').trim();
+            const classes = [tr.getAttribute('class') || '', ...[...tr.querySelectorAll('[class]')].map(e => e.getAttribute('class'))].join(' ');
+
+            list.push({
+                id: parseInt(idMatch[1]),
+                param: onclick.indexOf('detailedCombatId') > -1 ? 'detailedCombatId' : 'combatId',
+                date: dateEl ? dateEl.textContent.replace(/\s+/g, ' ').trim() : '',
+                subject: subjectText,
+                kind: battleKind(`${classes} ${subjectText}`),
+                running: /\b(ongoing|running|active|fighting|inProgress)\b/i.test(classes),
+                unread: /\bunread|new\b/i.test(classes)
+            });
+        });
+
+        log(`combat list: ${list.length} rows`);
+        _.assign(entry, { status: 'ok', at: _.now(), list, error: null });
+    } catch (e) {
+        log('combat list failure', e.message);
+        _.assign(entry, { status: 'error', error: e.message });
+    }
+
+    return entry;
+}
+
+export function getCombats() {
+    return cache.combats;
+}
+
+/* ------------------------------------------------------------------ */
+/* Unit images                                                         */
+/* ------------------------------------------------------------------ */
+
+let skinBase = null;
+
+// Base URL the game itself loads "skin/..." images from (the current origin, also on localhost).
+function getSkinBase() {
+    if (skinBase) {
+        return skinBase;
+    }
+
+    const img = [...document.querySelectorAll('img[src]')].find(i => i.src.indexOf('/skin/') > -1);
+    if (img) {
+        skinBase = img.src.slice(0, img.src.indexOf('/skin/') + 1);
+    }
+
+    return skinBase || new URL('.', document.baseURI).href;
+}
+
+// Bundled sprite sheets from ikalogs.ru (images/units/land.png, fleet.gif), 36px cells; offsets from ikalogs' CSS.
+// Spartans are not on the sheets and use the image fallback chain below.
+export const UNIT_SPRITES = {
+    slinger: ['land', 0], swordsman: ['land', 36], phalanx: ['land', 72], archer: ['land', 108],
+    marksman: ['land', 144], medic: ['land', 180], cook: ['land', 216], steamgiant: ['land', 252],
+    gyrocopter: ['land', 288], bombardier: ['land', 324], catapult: ['land', 360], mortar: ['land', 396],
+    ram: ['land', 432], barbarian: ['land', 504], spearman: ['land', 540],
+    ship_ram: ['fleet', 36], ship_ballista: ['fleet', 72], ship_flamethrower: ['fleet', 108],
+    ship_catapult: ['fleet', 144], ship_steamboat: ['fleet', 180], ship_mortar: ['fleet', 216],
+    ship_submarine: ['fleet', 252], ship_tender: ['fleet', 288], ship_ballooncarrier: ['fleet', 324],
+    ship_paddlespeedship: ['fleet', 360], ship_rocketship: ['fleet', 396]
+};
+
+// Candidate image URLs for a unit, best first. The last one is a bundled IkaEasy icon, so there is always an image.
+export function unitImageCandidates(type) {
+    const navy = isNavyUnit(type);
+    const paths = navy
+        ? [`skin/characters/fleet/60x60/${type}_faceright.png`, `skin/characters/fleet/40x40/${type}_r_40x40.png`]
+        : [`skin/characters/military/x60_y60/y60_${type}_faceright.png`, `skin/characters/military/x40_y40/y40_${type}_faceright.png`, `skin/characters/military/120x100/${type}_r_120x100.png`];
+
+    const bases = _.uniq([getSkinBase(), new URL('.', document.baseURI).href]);
+    const urls = [];
+    bases.forEach(base => paths.forEach(p => urls.push(base + p)));
+    urls.push(chrome.runtime.getURL(navy ? 'images/fleet.png' : 'images/army.png'));
+
+    return _.uniq(urls);
+}
+
+/* ------------------------------------------------------------------ */
+/* Action points                                                       */
+/* ------------------------------------------------------------------ */
+
+// Available AP comes from the game header (ikariam.model.maxActionPoints, stored per city by IkaEasy).
+// Total AP is derived from the Town Hall level: 3 + 1 per 4 levels.
+export function getActionPoints(city) {
+    const raw = city.get('maxActionPoints');
+    const available = (raw === undefined || raw === null || raw === '') ? null : toInt(raw);
+
+    const townHall = city.getBuildingByType(Buildings.TOWN_HALL);
+    const total = townHall && townHall.level ? 3 + Math.floor(townHall.level / 4) : null;
+
+    return { available, total };
+}

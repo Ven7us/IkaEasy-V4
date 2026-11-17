@@ -1,0 +1,22 @@
+<% if (!data.list.length) { %>
+    <div class="ie-mil-empty">None.</div>
+<% } else { %>
+    <table class="table01 dotted ie-mil-table">
+        <thead>
+            <tr>
+                <th class="left">Date</th>
+                <th class="left">Battle</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            <% _.each(data.list, function(r) { %>
+                <tr class="<%= r.unread ? 'ie-mil-unread' : '' %>">
+                    <td class="left ie-mil-nowrap"><%- r.date %></td>
+                    <td class="left"><%- r.subject %><% if (r.running) { %> <span class="ie-mil-badge ie-mil-badge-hostile">running</span><% } %></td>
+                    <td class="right"><a href="#" class="button ie-mil-open-battle" data-combat="<%= r.id %>" data-param="<%= r.param %>">Open battle</a></td>
+                </tr>
+            <% }) %>
+        </tbody>
+    </table>
+<% } %>

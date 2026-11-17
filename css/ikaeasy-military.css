@@ -1,0 +1,125 @@
+/* Empire Manager -> Military tab (and AP badge in the Resources tab) */
+
+.ikaeasy-empire-wrapper .ie-mil { position: relative; }
+.ikaeasy-empire-wrapper .ie-mil-subtabs { margin-bottom: 0 !important; }
+
+.ikaeasy-empire-wrapper .ie-mil-toolbar {
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+    gap: 6px; padding: 6px 4px; border-bottom: 1px dotted #e4b873;
+}
+.ikaeasy-empire-wrapper .ie-mil-filters,
+.ikaeasy-empire-wrapper .ie-mil-status { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.ikaeasy-empire-wrapper .ie-mil-filter-label { font-weight: bold; margin-right: 2px; }
+.ikaeasy-empire-wrapper .ie-mil-filter {
+    padding: 1px 7px; border: 1px solid #e4b873; border-radius: 3px; background: #fdf7dd;
+    color: #542c0f; text-decoration: none; font-size: 11px;
+}
+.ikaeasy-empire-wrapper .ie-mil-filter:hover { background: var(--ie_primary_bold); }
+.ikaeasy-empire-wrapper .ie-mil-filter.active { background: #542c0f; color: #faeac6; border-color: #542c0f; }
+.ikaeasy-empire-wrapper .ie-mil-sep { width: 1px; height: 14px; background: #e4b873; margin: 0 4px; }
+.ikaeasy-empire-wrapper .ie-mil-updated { margin: 0 6px; }
+.ikaeasy-empire-wrapper .ie-mil-loading img,
+.ikaeasy-empire-wrapper .ie-mil-spinner { height: 14px; vertical-align: middle; }
+.ikaeasy-empire-wrapper .ie-mil-refresh.button { margin: 0 !important; padding: 2px 10px !important; }
+.ikaeasy-empire-wrapper .ie-mil-disabled { opacity: .5; pointer-events: none; }
+
+.ikaeasy-empire-wrapper .ie-mil-body { padding: 6px 2px; }
+.ikaeasy-empire-wrapper .ie-mil-muted { color: #8b6b45; font-size: 11px; font-weight: normal; }
+.ikaeasy-empire-wrapper .ie-mil-note { margin: 8px 4px; }
+.ikaeasy-empire-wrapper .ie-mil-warn { color: #b05a00; font-size: 11px; }
+.ikaeasy-empire-wrapper .ie-mil-empty { padding: 8px; text-align: center; color: #8b6b45; }
+.ikaeasy-empire-wrapper .ie-mil-error {
+    margin: 4px 0; padding: 4px 8px; background: var(--ie_light_red); color: #7a0000;
+    border: 1px solid var(--ie_red); border-radius: 3px;
+}
+.ikaeasy-empire-wrapper .ie-mil-error a { font-weight: bold; margin-left: 6px; }
+.ikaeasy-empire-wrapper .ie-mil-nowrap { white-space: nowrap; }
+
+.ikaeasy-empire-wrapper .ie-mil-section-title {
+    margin: 12px 0 4px; padding: 3px 6px; font-weight: bold;
+    background: var(--ie_primary_bold); border-left: 4px solid #a57e45;
+}
+.ikaeasy-empire-wrapper .ie-mil-section-land { border-left-color: #6b8e23; }
+.ikaeasy-empire-wrapper .ie-mil-section-navy { border-left-color: #2a6fb0; }
+.ikaeasy-empire-wrapper .ie-mil-section-hostile { border-left-color: var(--ie_red); }
+
+.ikaeasy-empire-wrapper table.ie-mil-table,
+.ikaeasy-empire-wrapper table.ie-mil-totals { width: 100% !important; }
+.ikaeasy-empire-wrapper .ie-mil-table td,
+.ikaeasy-empire-wrapper .ie-mil-totals td { vertical-align: top; padding: 4px 6px; }
+.ikaeasy-empire-wrapper .ie-mil-totals-label { width: 150px; }
+.ikaeasy-empire-wrapper .ie-mil-row-current td { background: #fdf3cf; }
+.ikaeasy-empire-wrapper .ie-mil-city-cell { background: #fdf7dd; }
+.ikaeasy-empire-wrapper .ie-mil-unread td { font-weight: bold; }
+
+/* unit chips */
+.ikaeasy-empire-wrapper ul.ie-mil-units { display: flex; flex-wrap: wrap; gap: 3px; margin: 0; padding: 0; list-style: none; }
+.ikaeasy-empire-wrapper ul.ie-mil-units li {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 1px 6px 1px 2px; border-radius: 3px; white-space: nowrap; font-size: 11px;
+    background: #f3ead0; border: 1px solid #e4cf9b;
+}
+.ikaeasy-empire-wrapper img.ie-mil-unit-img { width: 36px; height: 36px; object-fit: contain; flex: none; }
+.ikaeasy-empire-wrapper .ie-mil-unit-sprite { display: inline-block; width: 36px; height: 36px; flex: none; background-repeat: no-repeat; }
+.ikaeasy-empire-wrapper .ie-mil-sprite-land { background-image: url(../images/units/land.png); }
+.ikaeasy-empire-wrapper .ie-mil-sprite-fleet { background-image: url(../images/units/fleet.gif); }
+.ikaeasy-empire-wrapper img.ie-mil-unit-img-missing { display: none; }
+.ikaeasy-empire-wrapper ul.ie-mil-units li.ie-mil-unit-navy { background: #e6eef6; border-color: #b9cde3; }
+
+/* location cards */
+.ikaeasy-empire-wrapper .ie-mil-locations { margin-top: 8px; }
+.ikaeasy-empire-wrapper .ie-mil-card { border: 1px dotted #e4b873; border-left: 4px solid #a57e45; margin-bottom: 4px; background: #fffbea; }
+.ikaeasy-empire-wrapper .ie-mil-card.ie-mil-rel-own { border-left-color: #6b8e23; }
+.ikaeasy-empire-wrapper .ie-mil-card.ie-mil-rel-occupied { border-left-color: #b05a00; }
+.ikaeasy-empire-wrapper .ie-mil-card.ie-mil-rel-ally { border-left-color: #2a6fb0; }
+.ikaeasy-empire-wrapper .ie-mil-card.ie-mil-current { background: #fdf3cf; }
+.ikaeasy-empire-wrapper .ie-mil-card.ie-mil-card-error { border-left-color: var(--ie_red); }
+.ikaeasy-empire-wrapper .ie-mil-card-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 4px 6px; }
+.ikaeasy-empire-wrapper .ie-mil-toggle { cursor: pointer; width: 12px; color: #8b6b45; user-select: none; }
+.ikaeasy-empire-wrapper .ie-mil-city-name { font-weight: bold; color: #542c0f; }
+.ikaeasy-empire-wrapper .ie-mil-city-name:hover { text-decoration: underline; }
+.ikaeasy-empire-wrapper .ie-mil-coords { color: #8b6b45; }
+.ikaeasy-empire-wrapper .ie-mil-card-sum { margin-left: auto; display: flex; gap: 10px; font-weight: bold; }
+.ikaeasy-empire-wrapper .ie-mil-sum-navy { color: #2a6fb0; }
+.ikaeasy-empire-wrapper .ie-mil-sum-land { color: #4f6b17; }
+.ikaeasy-empire-wrapper .ie-mil-card-body { display: flex; flex-wrap: wrap; gap: 12px; padding: 2px 6px 6px 24px; }
+.ikaeasy-empire-wrapper .ie-mil-branch { flex: 1 1 280px; }
+.ikaeasy-empire-wrapper .ie-mil-branch-title { font-weight: bold; font-size: 11px; text-transform: uppercase; color: #8b6b45; margin-bottom: 2px; }
+
+/* badges */
+.ikaeasy-empire-wrapper .ie-mil-badge {
+    display: inline-block; padding: 0 5px; border-radius: 3px; font-size: 10px; font-weight: bold;
+    background: #efe2bd; color: #542c0f; white-space: nowrap;
+}
+.ikaeasy-empire-wrapper .ie-mil-badge-own { background: #dde9c4; }
+.ikaeasy-empire-wrapper .ie-mil-badge-occupied { background: #f6d8b5; }
+.ikaeasy-empire-wrapper .ie-mil-badge-ally { background: #d3e2f2; }
+.ikaeasy-empire-wrapper .ie-mil-badge-hostile { background: var(--ie_red); color: #fff; }
+.ikaeasy-empire-wrapper .ie-mil-branch-navy { background: #d3e2f2; }
+.ikaeasy-empire-wrapper .ie-mil-branch-land { background: #dde9c4; }
+
+/* movements */
+.ikaeasy-empire-wrapper .ie-mil-route { white-space: nowrap; }
+.ikaeasy-empire-wrapper .ie-mil-route-from,
+.ikaeasy-empire-wrapper .ie-mil-route-to { font-weight: bold; }
+.ikaeasy-empire-wrapper .ie-mil-arrow { font-size: 15px; padding: 0 4px; color: #6b8e23; }
+.ikaeasy-empire-wrapper .ie-mil-move-returning .ie-mil-arrow { color: #2a6fb0; }
+.ikaeasy-empire-wrapper .ie-mil-move-hostile td { background: #fde9e9; }
+.ikaeasy-empire-wrapper .ie-mil-move-hostile .ie-mil-arrow { color: var(--ie_red); }
+.ikaeasy-empire-wrapper .ie-mil-soon { color: var(--ie_red); font-weight: bold; }
+
+/* production stats */
+.ikaeasy-empire-wrapper .ie-mil-stats { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+.ikaeasy-empire-wrapper .ie-mil-stats > div {
+    flex: 1 1 120px; padding: 6px; text-align: center; background: var(--ie_primary_bold); border: 1px dotted #e4b873;
+}
+.ikaeasy-empire-wrapper .ie-mil-stats b { display: block; font-size: 16px; }
+.ikaeasy-empire-wrapper .ie-mil-stats span { font-size: 11px; color: #8b6b45; }
+
+/* action points in the Resources (city overview) tab */
+.ikaeasy-empire-wrapper .ie-ap {
+    display: inline-block; margin-left: 6px; padding: 0 5px; border-radius: 3px;
+    font-size: 10px; font-weight: bold; background: #efe2bd; color: #542c0f; white-space: nowrap; cursor: default;
+}
+.ikaeasy-empire-wrapper .ie-ap.ie-ap-zero { background: var(--ie_red); color: #fff; }
+.ikaeasy-empire-wrapper .ie-ap.ie-ap-unknown { opacity: .6; }

@@ -1,6 +1,52 @@
-<div class="empire-coming-soon">
-    <%= LANGUAGE.getLocalizedString('empire.coming_soon') %>
-    <br/>
-    <br/>
-    <%= include('patreon/button.ejs') %>
+<div class="ie-mil">
+    <div class="ie-mil-header">
+        <ul class="tabmenu ie-mil-subtabs">
+            <li data-subtab="overview"   class="tab <%= data.subtab === 'overview'   ? 'selected' : '' %>"><b>Overview</b></li>
+            <li data-subtab="production" class="tab <%= data.subtab === 'production' ? 'selected' : '' %>"><b>Production</b></li>
+            <li data-subtab="movements"  class="tab <%= data.subtab === 'movements'  ? 'selected' : '' %>"><b>Movements</b></li>
+            <li data-subtab="battles"    class="tab <%= data.subtab === 'battles'    ? 'selected' : '' %>"><b>Battles</b></li>
+        </ul>
+
+        <div class="ie-mil-toolbar">
+            <div class="ie-mil-filters">
+                <% if (data.subtab === 'overview') { %>
+                    <span class="ie-mil-filter-label">Show:</span>
+                    <% _.each([['all', 'All locations'], ['own', 'Own'], ['occupied', 'Occupied'], ['ally', 'Allies']], function(f) { %>
+                        <a href="#" data-rel-filter="<%= f[0] %>" class="ie-mil-filter <%= data.relFilter === f[0] ? 'active' : '' %>"><%= f[1] %></a>
+                    <% }) %>
+                    <span class="ie-mil-sep"></span>
+                <% } %>
+                <% if (data.subtab !== 'battles') { %>
+                    <% _.each([['all', 'Land + Navy'], ['land', 'Land'], ['navy', 'Navy']], function(f) { %>
+                        <a href="#" data-branch-filter="<%= f[0] %>" class="ie-mil-filter <%= data.branchFilter === f[0] ? 'active' : '' %>"><%= f[1] %></a>
+                    <% }) %>
+                <% } %>
+                <% if (data.subtab === 'overview') { %>
+                    <span class="ie-mil-sep"></span>
+                    <a href="#" class="ie-mil-filter ie-mil-collapse-all" data-collapse="0">Expand all</a>
+                    <a href="#" class="ie-mil-filter ie-mil-collapse-all" data-collapse="1">Collapse all</a>
+                <% } %>
+            </div>
+
+            <div class="ie-mil-status">
+                <% if (data.loading) { %>
+                    <span class="ie-mil-loading"><img src="<%= url('/images/loading.gif') %>" /> Loading military data...</span>
+                <% } %>
+                <span class="ie-mil-updated">Last updated: <b><%= data.lastUpdated || '—' %></b></span>
+                <a href="#" class="button ie-mil-refresh <%= data.loading ? 'ie-mil-disabled' : '' %>">Refresh</a>
+            </div>
+        </div>
+    </div>
+
+    <div class="ie-mil-body">
+        <% if (data.subtab === 'overview') { %>
+            <%= include('dummy/empire/military/overview.ejs', data) %>
+        <% } else if (data.subtab === 'production') { %>
+            <%= include('dummy/empire/military/production.ejs', data) %>
+        <% } else if (data.subtab === 'movements') { %>
+            <%= include('dummy/empire/military/movements.ejs', data) %>
+        <% } else if (data.subtab === 'battles') { %>
+            <%= include('dummy/empire/military/battles.ejs', data) %>
+        <% } %>
+    </div>
 </div>

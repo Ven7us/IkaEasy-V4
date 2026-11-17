@@ -17,6 +17,10 @@ class Module extends Parent {
     }
 
     createWindow() {
+        if (!$('#ikaeasy-military-css').length) {
+            $('head').append(`<link id="ikaeasy-military-css" href="${chrome.runtime.getURL('css/ikaeasy-military.css')}" rel="stylesheet" type="text/css" />`);
+        }
+
         this._window = new Win({
             title: LANGUAGE.getLocalizedString('dummy_empire').replace('<br/>', ' '),
             width: '90%'

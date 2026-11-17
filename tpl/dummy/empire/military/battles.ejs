@@ -1,0 +1,55 @@
+<% if (data.movementsError) { %>
+    <div class="ie-mil-error">Could not load movements: <%- data.movementsError %> <a href="#" class="ie-mil-refresh">Retry</a></div>
+<% } %>
+<% if (data.combatsError) { %>
+    <div class="ie-mil-error">Could not load combat reports: <%- data.combatsError %> <a href="#" class="ie-mil-refresh">Retry</a></div>
+<% } %>
+
+<% if (!data.hasData) { %>
+    <% if (!data.movementsError && !data.combatsError) { %><div class="ie-mil-empty">Loading military data...</div><% } %>
+<% } else { %>
+
+    <% _.each([['Land battles — engaged armies', data.engagedLand, 'land'], ['Sea battles — engaged fleets', data.engagedSea, 'navy']], function(section) { %>
+        <h4 class="ie-mil-section-title ie-mil-section-<%= section[2] %>"><%= section[0] %> (<%= section[1].length %>)</h4>
+        <% if (!section[1].length) { %>
+            <div class="ie-mil-empty">No engaged units reported by the military advisor.</div>
+        <% } else { %>
+            <table class="table01 dotted ie-mil-table">
+                <thead>
+                    <tr>
+                        <th class="left">Route</th>
+                        <th class="left">Mission</th>
+                        <th>Type</th>
+                        <th>Location</th>
+                        <th>Returning</th>
+                        <th>Departed</th>
+                        <th>Next event</th>
+                        <th>Time left</th>
+                        <th class="left">My units</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <% _.each(section[1], function(m) { %>
+                        <%= include('dummy/empire/military/movementRow.ejs', {m: m}) %>
+                    <% }) %>
+                </tbody>
+            </table>
+        <% } %>
+    <% }) %>
+
+    <% if (data.reportsRunning.length) { %>
+        <h4 class="ie-mil-section-title ie-mil-section-hostile">Running battles (<%= data.reportsRunning.length %>)</h4>
+        <%= include('dummy/empire/military/reports.ejs', {list: data.reportsRunning}) %>
+    <% } %>
+
+    <h4 class="ie-mil-section-title ie-mil-section-land">Latest land battle reports</h4>
+    <%= include('dummy/empire/military/reports.ejs', {list: data.reportsLand}) %>
+
+    <h4 class="ie-mil-section-title ie-mil-section-navy">Latest sea battle reports</h4>
+    <%= include('dummy/empire/military/reports.ejs', {list: data.reportsSea}) %>
+
+    <div class="ie-mil-note ie-mil-muted">
+        Round, opponent and casualty details live in the game's battle view — use <b>Open battle</b>.
+        Land/sea split of reports is inferred from the report title. <a href="#" class="ie-mil-open-advisor">Open Military Advisor</a>
+    </div>
+<% } %>

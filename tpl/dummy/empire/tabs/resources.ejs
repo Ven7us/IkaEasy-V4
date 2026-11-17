@@ -41,6 +41,11 @@
             <tr class="empire_city_row <%= (city.id === data.selectedCityId) ? 'current_city' : '' %>"  data-id="<%= city.id %>" >
                 <td class="empire_city ikaeasy_tradegood ikaeasy_tradegood_<%= city.tradegood %>">
                     <span><%- city.coords %> <%- city.name %></span>
+                    <% let ap = city._ap || {}; %>
+                    <em class="ie-ap <%= ap.available === 0 ? 'ie-ap-zero' : '' %> <%= ap.available === null ? 'ie-ap-unknown' : '' %>"
+                        title="Action points: available / total. Available is the last value the game reported for this city; total is derived from the Town Hall level.">
+                        <%= ap.available === null || ap.available === undefined ? '?' : ap.available %> / <%= ap.total || '?' %> AP
+                    </em>
                 </td>
                 <td class="empire_transport">
                     <div>

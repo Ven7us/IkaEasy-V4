@@ -1,0 +1,27 @@
+<% let m = data.m; %>
+<tr class="ie-mil-move <%= m.hostile ? 'ie-mil-move-hostile' : '' %> <%= m.returning ? 'ie-mil-move-returning' : 'ie-mil-move-outgoing' %>">
+    <td class="left ie-mil-route">
+        <span class="ie-mil-route-from"><%- m.fromName %></span>
+        <span class="ie-mil-arrow"><%= m.returning ? '⇠' : '→' %></span>
+        <span class="ie-mil-route-to"><%- m.toName %></span>
+        <div class="ie-mil-muted">
+            <% if (m.fromOwner) { %><%- m.fromOwner %><% } %><% if (m.fromOwner && m.toOwner) { %> → <% } %><% if (m.toOwner) { %><%- m.toOwner %><% } %>
+        </div>
+    </td>
+    <td class="left">
+        <b><%- m.missionLabel %></b>
+        <% if (m.missionText && m.missionText !== m.missionLabel) { %><div class="ie-mil-muted"><%- m.missionText %></div><% } %>
+        <% if (m.engaged) { %><span class="ie-mil-badge ie-mil-badge-hostile">engaged</span><% } %>
+    </td>
+    <td class="center"><span class="ie-mil-badge ie-mil-branch-<%= m.branch %>"><%= m.branch === 'navy' ? 'Navy' : (m.branch === 'mixed' ? 'Land + Navy' : 'Land') %></span></td>
+    <td class="center"><%= m.toRel %></td>
+    <td class="center"><%= m.returning ? 'Yes' : 'No' %></td>
+    <td class="center"><%= m.departure || '<span class="ie-mil-muted">unknown</span>' %></td>
+    <td class="center"><%= m.eta %></td>
+    <td class="center"><% if (m.arrival) { %><span data-end="<%= m.arrival %>"></span><% } else { %><span class="ie-mil-muted">unknown</span><% } %></td>
+    <td class="left">
+        <b><%= num(m.unitCount, 0, false) %></b>
+        <%= include('dummy/empire/military/units.ejs', {units: m.units, empty: 'composition not reported'}) %>
+        <% if (m.transports) { %><div class="ie-mil-muted"><%= num(m.transports, 0, false) %> cargo ships</div><% } %>
+    </td>
+</tr>

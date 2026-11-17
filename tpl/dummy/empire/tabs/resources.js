@@ -1,4 +1,5 @@
 import Parent from '../../../_dummy.js';
+import { getActionPoints } from '../../../../js/data/militaryOverview.js';
 
 class PrepareTpl extends Parent {
     constructor(data) {
@@ -16,6 +17,7 @@ class PrepareTpl extends Parent {
             city._updatingTime = mcity.updatingTime;
             city._popData = mcity.getPopulationData();
             city._resInfo = mcity.getResourcesInfo();
+            city._ap = getActionPoints(mcity);
 
             total.corruption += Math.floor(mcity.getCorruption() * 100);
             total.research   += Math.floor(mcity.getResearch());

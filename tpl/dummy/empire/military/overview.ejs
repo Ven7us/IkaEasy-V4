@@ -1,0 +1,98 @@
+<%
+    let showLand = data.branchFilter !== 'navy';
+    let showNavy = data.branchFilter !== 'land';
+    let t = data.totals;
+%>
+
+<% if (data.failed) { %>
+    <div class="ie-mil-error">Could not load <%= data.failed %> location(s) — see the rows marked in red below.</div>
+<% } %>
+<% if (data.movementsInfo.status === 'error') { %>
+    <div class="ie-mil-error">Could not load troop movements: <%- data.movementsInfo.error %>. Units in transit are not shown.</div>
+<% } %>
+
+<table class="table01 dotted ie-mil-totals">
+    <thead>
+        <tr>
+            <th class="left">Empire totals</th>
+            <% if (showLand) { %><th class="left">Land</th><% } %>
+            <% if (showNavy) { %><th class="left">Navy</th><% } %>
+        </tr>
+    </thead>
+    <tbody>
+        <tr>
+            <td class="left ie-mil-totals-label"><b>Stationed</b><div class="ie-mil-muted"><%= num(t.stationed.landTotal, 0, false) %> land / <%= num(t.stationed.navyTotal, 0, false) %> ships</div></td>
+            <% if (showLand) { %><td class="left"><%= include('dummy/empire/military/units.ejs', {units: t.stationed.land}) %></td><% } %>
+            <% if (showNavy) { %><td class="left"><%= include('dummy/empire/military/units.ejs', {units: t.stationed.navy}) %></td><% } %>
+        </tr>
+        <tr>
+            <td class="left ie-mil-totals-label"><b>Moving / away</b><div class="ie-mil-muted">not counted above</div></td>
+            <% if (!data.transitKnown) { %>
+                <td class="left ie-mil-muted" colspan="2">Unknown (movements not loaded)</td>
+            <% } else { %>
+                <% if (showLand) { %><td class="left"><%= include('dummy/empire/military/units.ejs', {units: t.transit.land}) %></td><% } %>
+                <% if (showNavy) { %><td class="left"><%= include('dummy/empire/military/units.ejs', {units: t.transit.navy}) %></td><% } %>
+            <% } %>
+        </tr>
+        <tr>
+            <td class="left ie-mil-totals-label"><b>In production</b><div class="ie-mil-muted">not counted above</div></td>
+            <% if (!data.productionKnown) { %>
+                <td class="left ie-mil-muted" colspan="2">Open the Production tab to load</td>
+            <% } else { %>
+                <% if (showLand) { %><td class="left"><%= include('dummy/empire/military/units.ejs', {units: t.production.land}) %></td><% } %>
+                <% if (showNavy) { %><td class="left"><%= include('dummy/empire/military/units.ejs', {units: t.production.navy}) %></td><% } %>
+            <% } %>
+        </tr>
+    </tbody>
+</table>
+
+<div class="ie-mil-locations">
+    <% if (!data.locations.length) { %>
+        <div class="ie-mil-empty">No locations match this filter.</div>
+    <% } %>
+
+    <% _.each(data.locations, function(loc) { %>
+        <div class="ie-mil-card ie-mil-rel-<%= loc.relationship %> <%= loc.collapsed ? 'ie-mil-collapsed' : '' %> <%= loc.status === 'error' ? 'ie-mil-card-error' : '' %> <%= loc.isCurrent ? 'ie-mil-current' : '' %>" data-loc="<%= loc.id %>">
+            <div class="ie-mil-card-head">
+                <span class="ie-mil-toggle" title="Collapse / expand"><%= loc.collapsed ? '▸' : '▾' %></span>
+                <a href="#" class="ie-mil-goto ie-mil-city-name" data-city="<%= loc.id %>"><%- loc.name %></a>
+                <span class="ie-mil-coords"><%- loc.coords %></span>
+                <span class="ie-mil-badge ie-mil-badge-<%= loc.relationship %>"><%= loc.relLabel %></span>
+                <% if (loc.incoming) { %><span class="ie-mil-badge ie-mil-badge-hostile">⚠ <%= loc.incoming %> incoming</span><% } %>
+                <% if (loc.activity && loc.activity > loc.incoming) { %><span class="ie-mil-badge"><%= loc.activity - loc.incoming %> movement(s)</span><% } %>
+
+                <span class="ie-mil-card-sum">
+                    <% if (loc.status === 'loading' && !loc.hasData) { %>
+                        <img src="<%= url('/images/loading.gif') %>" class="ie-mil-spinner" />
+                    <% } else if (loc.status === 'pending') { %>
+                        <span class="ie-mil-muted">waiting…</span>
+                    <% } else if (loc.hasData) { %>
+                        <% if (showLand) { %><span class="ie-mil-sum-land"><%= num(loc.landTotal, 0, false) %> land</span><% } %>
+                        <% if (showNavy) { %><span class="ie-mil-sum-navy"><%= num(loc.navyTotal, 0, false) %> ships</span><% } %>
+                    <% } %>
+                </span>
+            </div>
+
+            <% if (loc.status === 'error') { %>
+                <div class="ie-mil-error">Could not load troops for <%- loc.name %>: <%- loc.error %> <a href="#" class="ie-mil-retry-city" data-city="<%= loc.id %>">Retry</a></div>
+            <% } %>
+
+            <% if (!loc.collapsed && loc.hasData) { %>
+                <div class="ie-mil-card-body">
+                    <% if (showLand) { %>
+                        <div class="ie-mil-branch">
+                            <div class="ie-mil-branch-title">Land</div>
+                            <%= include('dummy/empire/military/units.ejs', {units: loc.land, empty: 'No land units'}) %>
+                        </div>
+                    <% } %>
+                    <% if (showNavy) { %>
+                        <div class="ie-mil-branch">
+                            <div class="ie-mil-branch-title">Navy</div>
+                            <%= include('dummy/empire/military/units.ejs', {units: loc.navy, empty: 'No ships'}) %>
+                        </div>
+                    <% } %>
+                </div>
+            <% } %>
+        </div>
+    <% }) %>
+</div>

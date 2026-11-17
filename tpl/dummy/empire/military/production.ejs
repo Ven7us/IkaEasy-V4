@@ -1,0 +1,68 @@
+<% let s = data.summary; %>
+
+<div class="ie-mil-stats">
+    <div><b><%= num(s.landQueued, 0, false) %></b><span>Land units queued</span></div>
+    <div><b><%= num(s.shipsQueued, 0, false) %></b><span>Ships queued</span></div>
+    <div><b><%= s.activeBarracks %></b><span>Active barracks</span></div>
+    <div><b><%= s.activeShipyards %></b><span>Active shipyards</span></div>
+</div>
+
+<% _.each(data.problems, function(p) { %>
+    <div class="ie-mil-error">Could not load production for <%- p.name %>: <%- p.error %> <a href="#" class="ie-mil-retry-production" data-city="<%= p.id %>">Retry</a></div>
+<% }) %>
+
+<% if (data.pending) { %>
+    <div class="ie-mil-muted ie-mil-note">Loading production for <%= data.pending %> more city(ies)…</div>
+<% } %>
+
+<% _.each([['Land production — Barracks', data.land, 'land'], ['Naval production — Shipyards', data.navy, 'navy']], function(section) {
+    if (data.branchFilter !== 'all' && data.branchFilter !== section[2]) { return; }
+%>
+    <h4 class="ie-mil-section-title ie-mil-section-<%= section[2] %>"><%= section[0] %></h4>
+
+    <% if (!section[1].length) { %>
+        <div class="ie-mil-empty">Nothing in production.</div>
+    <% } else { %>
+        <table class="table01 dotted ie-mil-table">
+            <thead>
+                <tr>
+                    <th class="left">City</th>
+                    <th>Queue</th>
+                    <th class="left">Units</th>
+                    <th>Ordered</th>
+                    <th>Completed</th>
+                    <th>Remaining</th>
+                    <th>Completes at</th>
+                    <th>Time left</th>
+                </tr>
+            </thead>
+            <tbody>
+                <% _.each(section[1], function(q) { %>
+                    <% _.each(q.items, function(item, idx) { %>
+                        <tr class="<%= item.current ? 'ie-mil-row-current' : 'ie-mil-row-queued' %>">
+                            <% if (idx === 0) { %>
+                                <td class="left ie-mil-city-cell" rowspan="<%= q.items.length %>">
+                                    <a href="#" class="ie-mil-goto ie-mil-city-name" data-city="<%= q.cityId %>"><%- q.cityName %></a>
+                                    <div class="ie-mil-muted"><%- q.coords %> · <%= q.building %></div>
+                                    <% if (q.cached) { %><div class="ie-mil-warn" title="<%- q.error || '' %>">cached from last visit</div><% } %>
+                                </td>
+                            <% } %>
+                            <td class="center"><%= item.current ? 'Current' : ('#' + item.order) %></td>
+                            <td class="left"><%= include('dummy/empire/military/units.ejs', {units: item.units}) %></td>
+                            <td class="center"><%= num(item.total, 0, false) %></td>
+                            <td class="center ie-mil-muted" title="Ikariam does not report partial completion">unknown</td>
+                            <td class="center"><%= num(item.total, 0, false) %></td>
+                            <td class="center"><%= item.approx && item.endsAt ? '≈ ' : '' %><%= item.eta %></td>
+                            <td class="center"><% if (item.endsAt) { %><span data-end="<%= item.endsAt %>" <%= item.approx ? 'data-approx="1"' : '' %>></span><% } else { %><span class="ie-mil-muted">unknown</span><% } %></td>
+                        </tr>
+                    <% }) %>
+                <% }) %>
+            </tbody>
+        </table>
+    <% } %>
+<% }) %>
+
+<% if (data.idle.length) { %>
+    <div class="ie-mil-muted ie-mil-note">Idle (nothing queued): <%- data.idle.join(', ') %></div>
+<% } %>
+<div class="ie-mil-muted ie-mil-note">≈ = estimated from the queue text shown by the game. Times are in your browser's local timezone.</div>

@@ -1,0 +1,40 @@
+<% if (data.error) { %>
+    <div class="ie-mil-error">Could not load movements: <%- data.error %> <a href="#" class="ie-mil-refresh">Retry</a></div>
+<% } %>
+
+<% if (!data.hasData) { %>
+    <% if (!data.error) { %><div class="ie-mil-empty">Loading military data...</div><% } %>
+<% } else { %>
+    <% _.each([['Incoming hostile', data.incoming, 'hostile'], ['My armies & fleets', data.own, 'own'], ['Other (allied / foreign) movements', data.others, 'other']], function(section) {
+        if (section[2] !== 'own' && !section[1].length) { return; }
+    %>
+        <h4 class="ie-mil-section-title ie-mil-section-<%= section[2] %>"><%= section[0] %> (<%= section[1].length %>)</h4>
+        <% if (!section[1].length) { %>
+            <div class="ie-mil-empty">No military movements.</div>
+        <% } else { %>
+            <table class="table01 dotted ie-mil-table">
+                <thead>
+                    <tr>
+                        <th class="left">Route</th>
+                        <th class="left">Mission</th>
+                        <th>Type</th>
+                        <th>Destination</th>
+                        <th>Returning</th>
+                        <th>Departed</th>
+                        <th>Arrives at</th>
+                        <th>Time left</th>
+                        <th class="left">Units</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <% _.each(section[1], function(m) { %>
+                        <%= include('dummy/empire/military/movementRow.ejs', {m: m}) %>
+                    <% }) %>
+                </tbody>
+            </table>
+        <% } %>
+    <% }) %>
+    <div class="ie-mil-note ie-mil-muted">
+        Moving units are not counted as stationed anywhere. <a href="#" class="ie-mil-open-advisor">Open Military Advisor</a>
+    </div>
+<% } %>
