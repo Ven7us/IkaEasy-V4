@@ -1,5 +1,8 @@
 export default {
   'test': 'en',
+  '127': 'en',
+  'localhost': 'en',
+
   'en': 'en',
   'us': 'en',
   'de': 'de',
