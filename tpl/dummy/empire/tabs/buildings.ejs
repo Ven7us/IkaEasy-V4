@@ -7,7 +7,12 @@
                 <% let ok = false; _.each(data.buildings, function(b, building) { %>
                     <% for(let i = 0; i < b.cnt; i++) { ok = true;  %>
                         <th class="empire-building empire-building-<%= building %>" data-building="<%= building %>" title="<%- b.name %>">
-                            <div></div>
+                            <% if (['dockyard', 'shrineOfOlympus', 'chronosForge'].indexOf(building) > -1) { %>
+                                <%/* no icon in IkaEasy's sprite for buildings added after 2023: show the game's name */%>
+                                <div style="background-image: none; font-size: 9px; line-height: 10px; white-space: normal; overflow: hidden;"><%- b.name || building %></div>
+                            <% } else { %>
+                                <div></div>
+                            <% } %>
                         </th>
                     <% } %>
                 <% }) %>

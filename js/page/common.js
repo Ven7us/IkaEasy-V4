@@ -69,7 +69,16 @@ class Common extends Controller{
      */
     upgradeBuilding(position, level, cityId = null) {
         cityId = cityId || this.getCityId();
-        execute_js(`ajaxHandlerCall('/index.php?action=CityScreen&function=upgradeBuilding&actionRequest=${this._data.actionRequest}&currentCityId=${cityId}&cityId=${cityId}&position=${position}&level=${level}&backgroundView=city');`);
+        cityId = parseInt(cityId);
+        position = parseInt(position);
+        level = parseInt(level);
+        if (isNaN(cityId) || isNaN(position) || isNaN(level)) {
+            return;
+        }
+
+        // Same request as the game's own Upgrade button (the old CityScreen/upgradeBuilding action no longer exists).
+        // The page's current actionRequest is used, so a stale token can't make it fail.
+        execute_js(`ajaxHandlerCall('?action=UpgradeExistingBuilding&actionRequest=' + ikariam.model.actionRequest + '&cityId=${cityId}&position=${position}&level=${level}');`);
     }
 }
 

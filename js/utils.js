@@ -47,12 +47,12 @@ export function removeItem(name) {
 }
 
 
-export function getServerId() {
-  let server = getServerDomain();
+export function getServerId(domain) {
+  let server = domain || getServerDomain();
   const servers = [{"server_id":"1","server_short":"ru","server_name":"Russia"},{"server_id":"2","server_short":"en","server_name":"United Kingdom"},{"server_id":"3","server_short":"de","server_name":"Germany"},{"server_id":"4","server_short":"ar","server_name":"Argentina"},{"server_id":"5","server_short":"ba","server_name":"Balkan"},{"server_id":"6","server_short":"by","server_name":"Belarus"},{"server_id":"7","server_short":"br","server_name":"Brazil"},{"server_id":"8","server_short":"bg","server_name":"Bulgaria"},{"server_id":"9","server_short":"cl","server_name":"Chile"},{"server_id":"10","server_short":"co","server_name":"Colombia"},{"server_id":"11","server_short":"cz","server_name":"Czech Repuplic"},{"server_id":"12","server_short":"dk","server_name":"Denmark"},{"server_id":"13","server_short":"ee","server_name":"Estonia"},{"server_id":"14","server_short":"fi","server_name":"Finland"},{"server_id":"15","server_short":"fr","server_name":"France"},{"server_id":"16","server_short":"gr","server_name":"Greece"},{"server_id":"17","server_short":"hk","server_name":"Hong Kong"},{"server_id":"18","server_short":"hu","server_name":"Hungary"},{"server_id":"19","server_short":"id","server_name":"Indonesia"},{"server_id":"20","server_short":"ir","server_name":"Iran"},{"server_id":"21","server_short":"il","server_name":"Israel"},{"server_id":"22","server_short":"it","server_name":"Italy"},{"server_id":"23","server_short":"lv","server_name":"Latvia"},{"server_id":"24","server_short":"lt","server_name":"Lithuania"},{"server_id":"25","server_short":"mx","server_name":"Mexico"},{"server_id":"26","server_short":"nl","server_name":"Netherlands"},{"server_id":"27","server_short":"no","server_name":"Norway"},{"server_id":"28","server_short":"pk","server_name":"Pakistan"},{"server_id":"29","server_short":"pe","server_name":"Peru"},{"server_id":"30","server_short":"ph","server_name":"Philippines"},{"server_id":"31","server_short":"pl","server_name":"Poland"},{"server_id":"32","server_short":"pt","server_name":"Portugal"},{"server_id":"33","server_short":"ro","server_name":"Romania"},{"server_id":"34","server_short":"rs","server_name":"Serbia"},{"server_id":"35","server_short":"sk","server_name":"Slovakia"},{"server_id":"36","server_short":"si","server_name":"Slovenia"},{"server_id":"37","server_short":"es","server_name":"Spain"},{"server_id":"38","server_short":"se","server_name":"Sweden"},{"server_id":"39","server_short":"tw","server_name":"Taiwan"},{"server_id":"40","server_short":"tr","server_name":"Turkey"},{"server_id":"41","server_short":"ae","server_name":"United Arab Emirates"},{"server_id":"42","server_short":"us","server_name":"United States of America"},{"server_id":"43","server_short":"ve","server_name":"Venezuela"},{"server_id":"44","server_short":"vn","server_name":"Vietnam"}];
 
   let s = _.find(servers, {server_short: server});
-  return s.server_id || 1;
+  return (s && s.server_id) || 1;
 }
 
 export function getServerDomain() {

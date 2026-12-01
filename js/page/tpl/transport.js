@@ -3,6 +3,7 @@ import Parent from './dummy.js';
 import { getInt, parseTimeString } from '../../utils.js';
 import { Resources, Movements } from '../../const.js';
 import { readShipConfig, getDraftFactor } from '../../data/shipCapacity.js';
+import { recordJourney } from '../../data/sailing.js';
 
 // Amount buttons, in cargo-ship loads (at 500 per ship: -500, +500, +1000, +2000, +5000).
 const SHIP_STEPS = [-1, 1, 2, 4, 10];
@@ -28,6 +29,10 @@ class Page extends Parent {
         $goods.data('ie-transport', true);
 
         this._ships = await readShipConfig();
+        if (this._ships && this._ships.source === 'game' && this._ships.mission === 'transport' && this._ships.distance !== null) {
+            // the game's own journey time measures this world's sailing speed for the map
+            recordJourney(this._ships, this._city && this._city.cityId);
+        }
         this.addShipInfo();
 
         if (this.options.get('transport_buttons', true)) {

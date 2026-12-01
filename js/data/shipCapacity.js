@@ -38,6 +38,8 @@ function sanitize(cfg) {
         freeFreighters: toInt(cfg.freeFreighters),
         mission: (typeof cfg.mission === 'string') ? cfg.mission : '',
         goods: goods,
+        journeyDuration: Number(cfg.journeyDuration) || 0,
+        distance: (cfg.distance === 0 || Number(cfg.distance) > 0) ? Number(cfg.distance) : null,
         source: 'game'
     };
 }
@@ -66,7 +68,8 @@ function requestFromPage(timeout) {
         execute_js(`(function(){var c=window.transportConfig;window.postMessage({type:'${MSG_TYPE}',nonce:'${nonce}',cfg:c?{` +
             `transporter:c.maxCapacityPerTransport,freighter:c.freighterCapacity,` +
             `freeTransporters:c.availableTransporters,freeFreighters:c.freeFreighters,` +
-            `mission:c.missionName,goods:c.currentCityTradeGoods,goodIds:c.oldTradeGoodIdentifiers}:null},'*');})();`);
+            `mission:c.missionName,goods:c.currentCityTradeGoods,goodIds:c.oldTradeGoodIdentifiers,` +
+            `journeyDuration:c.journeyDuration,distance:c.distance}:null},'*');})();`);
     });
 }
 

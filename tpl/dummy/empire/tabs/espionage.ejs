@@ -1,7 +1,85 @@
-<div class="empire-coming-soon">
-    <%= LANGUAGE.getLocalizedString('empire.coming_soon') %>
+<div class="ie-mil ie-spy">
+    <div class="ie-mil-toolbar">
+        <div class="ie-mil-filters">
+            <b>Spies</b>
+            <span class="ie-mil-muted">&nbsp;Read from each city's Spy hideout. Send or recall spies in the game's own window.</span>
+        </div>
+        <div class="ie-mil-status">
+            <% if (data.loading) { %>
+                <span class="ie-mil-loading"><img src="<%= url('/images/loading.gif') %>" /> Loading spy data...</span>
+            <% } %>
+            <span class="ie-mil-updated">Last updated: <b><%= data.lastUpdated || '—' %></b></span>
+            <a href="#" class="button ie-mil-refresh ie-spy-refresh <%= data.loading ? 'ie-mil-disabled' : '' %>">Refresh</a>
+        </div>
+    </div>
 
-    <br/>
-    <br/>
-    <%= include('patreon/button.ejs') %>
+    <div class="ie-mil-body">
+        <div class="ie-mil-stats">
+            <div><b><%= num(data.totals.max, 0, false) %></b><span>Spies possible</span></div>
+            <div><b><%= num(data.totals.defending, 0, false) %></b><span>Defending at home</span></div>
+            <div><b><%= num(data.totals.onMission, 0, false) %></b><span>On a mission</span></div>
+            <div><b><%= num(data.totals.training, 0, false) %></b><span>In training</span></div>
+        </div>
+
+        <div class="ie-mil-section-title">Hideouts</div>
+        <table class="table01 ie-mil-table">
+            <tr>
+                <th>City</th>
+                <th class="center">Hideout</th>
+                <th class="center">Possible</th>
+                <th class="center">Defending</th>
+                <th class="center">On mission</th>
+                <th class="center">In training</th>
+                <th></th>
+            </tr>
+            <% _.each(data.cities, function(c) { var h = c.hideout; %>
+                <tr class="<%= c.id === data.selectedCityId ? 'ie-mil-row-current' : '' %>">
+                    <td><span class="ie-mil-coords"><%- c.coords %></span> <b><%- c.name %></b></td>
+                    <% if (c.position === null) { %>
+                        <td colspan="6" class="ie-mil-muted">
+                            <%= c.known ? 'No Spy hideout' : 'Buildings not known yet: open this city once' %>
+                        </td>
+                    <% } else if (!h || h.status === 'loading') { %>
+                        <td colspan="6" class="ie-mil-muted">Loading...</td>
+                    <% } else if (h.status === 'error' && h.level === undefined) { %>
+                        <td colspan="6"><span class="ie-mil-warn"><%- h.error %></span></td>
+                    <% } else { %>
+                        <td class="center"><%= h.level !== null ? 'Level ' + h.level : '—' %></td>
+                        <td class="center"><%= h.max !== null ? h.max : '—' %></td>
+                        <td class="center"><%= h.defending !== null ? h.defending : '—' %></td>
+                        <td class="center"><%= h.onMission !== null ? h.onMission : '—' %></td>
+                        <td class="center"><%= h.training !== null ? h.training : '—' %></td>
+                        <td class="center"><a href="#" class="ie-spy-open" data-city="<%= c.id %>" data-position="<%= c.position %>">Open</a></td>
+                    <% } %>
+                </tr>
+            <% }) %>
+        </table>
+
+        <div class="ie-mil-section-title ie-mil-section-hostile">Spies on mission</div>
+        <% if (!data.missions.length) { %>
+            <div class="ie-mil-empty"><%= data.loading ? 'Loading...' : 'No spies abroad.' %></div>
+        <% } else { %>
+            <table class="table01 ie-mil-table">
+                <tr>
+                    <th>Target city</th>
+                    <th>Player</th>
+                    <th class="center">Spies</th>
+                    <th>Status</th>
+                    <th>From</th>
+                </tr>
+                <% _.each(data.missions, function(m) { %>
+                    <tr>
+                        <td>
+                            <span class="ie-mil-coords"><%- m.coords ? '[' + m.coords + ']' : '' %></span>
+                            <% if (m.cityId) { %><a href="#" class="ie-spy-goto" data-city="<%= m.cityId %>"><b><%- m.cityName %></b></a><% } else { %><b><%- m.cityName %></b><% } %>
+                        </td>
+                        <td><%- m.player %><% if (m.ally) { %> <span class="ie-mil-muted">[<%- m.ally %>]</span><% } %></td>
+                        <td class="center"><%= m.spies !== null ? m.spies : '—' %></td>
+                        <td class="ie-mil-muted"><%- m.status %></td>
+                        <td><%- m.fromName %></td>
+                    </tr>
+                <% }) %>
+            </table>
+        <% } %>
+    </div>
 </div>

@@ -2,6 +2,8 @@ import Db from '../../../helper/db.js';
 import Tooltip from '../../../helper/tooltip.js';
 import Parent from './dummy.js';
 import { Buildings } from '../../../const.js';
+import { secondToTime } from '../../../utils.js';
+import { getUpgradeCost, isMaxLevel, ensureTables } from '../../../data/buildingCosts.js';
 
 const DB = Db.db();
 
@@ -36,6 +38,25 @@ class Module extends Parent {
 
     afterRender() {
         this.updateTableWidth();
+        this.loadCostTables();
+    }
+
+    // Fetches the game's cost tables for any next level we don't know yet, then redraws once.
+    async loadCostTables() {
+        const needs = [];
+        _.each(Front.ikaeasyData.ownCities, (city) => {
+            _.each(city.buildings, (list, building) => {
+                _.each(list, (b) => {
+                    const done = b.completed && b.completed * 1000 < _.now();
+                    const level = (parseInt(b.level) || 0) + ((b.completed && !done) ? 1 : 0) + (done ? 1 : 0);
+                    needs.push({ building, level: level + 1 });
+                });
+            });
+        });
+
+        if (await ensureTables(needs)) {
+            this.draw();
+        }
     }
 
     _getBuildingInfo(city, building, discount) {
@@ -58,19 +79,22 @@ class Module extends Parent {
             }
 
             let lvl = (info.is_upgrading) ? info.level + 1 : info.level;
-            let nextLevelResources = DB.source[building][lvl];
+            // costs from the game (upgrade box or help table + reductions); old table only as a last resort
+            let cost = isMaxLevel(b, building, lvl + 1) ? null : getUpgradeCost(city, building, lvl + 1, b.position);
 
-
-            info.is_finished = !nextLevelResources;
+            info.is_finished = isMaxLevel(b, building, lvl + 1);
+            info.cost_unknown = !info.is_finished && !cost;
             info.resources_enough = false;
 
-            if (!info.is_finished) {
+            if (cost) {
+                info.cost_source = cost.source;
+                info.time = cost.time;
+                info.time_text = cost.time ? secondToTime(cost.time) : null;
+                info.forge = cost.forge || 0;
                 info.resources_enough = true;
                 info.resources = {};
-                _.each(nextLevelResources, (v, k) => {
+                _.each(cost.resources, (v, k) => {
                     if (v) {
-                        v = Math.floor(v * discount[k]);
-
                         info.resources[k] = {
                             amount: v,
                             enough: city.resources[k] >= v,

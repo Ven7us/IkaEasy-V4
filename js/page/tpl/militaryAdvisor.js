@@ -3,6 +3,8 @@ import Movement from '../../data/movement.js';
 import Parent from './dummy.js';
 import { Movements, Resources } from '../../const.js';
 import { getInt } from '../../utils.js';
+import { estimateSailing } from '../../data/sailing.js';
+import { getCachedShipCapacity } from '../../data/shipCapacity.js';
 
 const ISLANDS = Db.getIslands();
 
@@ -193,8 +195,10 @@ class Page extends Parent {
                     }
                 });
 
+                // guess the draft setting from the load per ship (100% .. 20% of the measured cargo ship capacity)
+                let cap = (getCachedShipCapacity() || {}).transporter || 500;
                 let speed = 1;
-                _.each([500, 400, 300, 200, 100], (v, k) => {
+                _.each([1, 0.8, 0.6, 0.4, 0.2].map(f => Math.round(cap * f)), (v, k) => {
                     let needTransports = Math.ceil(totalResources / v);
                     if (needTransports === data.transports) {
                         speed = 1 + k * (1 / 6)
@@ -206,7 +210,12 @@ class Page extends Parent {
                 switch (mov.event.missionState) {
                     case Movements.MissionState.LOADING: // Погрузка
                         movement.addStage(Movements.Stage.LOADING, mov.eventTime * 1000 - _.now());
-                        movement.addStage(Movements.Stage.EN_ROUTE, this.getTravelTime(mov.origin.islandId, mov.target.islandId) * speed);
+                        {
+                            let travel = this.getTravelTime(mov);
+                            if (travel) {
+                                movement.addStage(Movements.Stage.EN_ROUTE, travel * speed);
+                            }
+                        }
                         break;
 
                     case Movements.MissionState.EN_ROUTE: // В пути
@@ -231,17 +240,25 @@ class Page extends Parent {
         }
     }
 
-    getTravelTime(islandId1, islandId2) {
-        let island1 = this.findIsland(islandId1);
-        let island2 = this.findIsland(islandId2);
-        if ((island1.x === island2.x) && (island1.y === island2.y)) {
-            return 600000;
+    // Cargo ship sailing time in ms, using this world's measured speed (see data/sailing.js), or null if unknown.
+    getTravelTime(mov) {
+        let island1 = this.cityCoords(mov.origin && mov.origin.cityId) || this.findIsland(mov.origin && mov.origin.islandId);
+        let island2 = this.cityCoords(mov.target && mov.target.cityId) || this.findIsland(mov.target && mov.target.islandId);
+        if ((island1.x === null) || (island2.x === null)) {
+            return null;
         }
 
         let x = island1.x - island2.x;
         let y = island1.y - island2.y;
-        let math = 1200 * Math.sqrt(Math.pow(x, 2) + Math.pow(y, 2));
-        return math * 1000;
+        let distance = Math.sqrt(Math.pow(x, 2) + Math.pow(y, 2));
+        return estimateSailing(mov.origin && mov.origin.cityId, distance).seconds * 1000;
+    }
+
+    // coordinates of a city we know (own cities and the ones in the city list), e.g. "[25:13]"
+    cityCoords(cityId) {
+        let city = cityId && Front.data.cities[`city_${cityId}`];
+        let m = city && String(city.coords || '').match(/(\d+)\s*:\s*(\d+)/);
+        return m ? { x: parseInt(m[1]), y: parseInt(m[2]) } : null;
     }
 
     findIsland(islandId) {
@@ -263,7 +280,7 @@ class Page extends Parent {
             }
         });
 
-        return {x: islandX, y: islandY};
+        return {x: (islandX === null) ? null : parseInt(islandX), y: (islandY === null) ? null : parseInt(islandY)};
     }
 
     destroy() {

@@ -1,9 +1,6 @@
-import IkalogsRu from '../../helper/ikalogsRu.js';
-import Db from '../../helper/db.js';
 import Parent from './dummy.js';
 import {secondToTime, getInt} from '../../utils.js';
-
-const ISLANDS = Db.getIslands();
+import { estimateSailing } from '../../data/sailing.js';
 
 class World extends Parent {
     init() {
@@ -26,29 +23,9 @@ class World extends Parent {
         this.updateIkalogsMap();
     }
 
+    // Used to upload empty islands to ikalogs.ru using a built-in island table that only fits one world
+    // (it crashed elsewhere). Dropped: IkaEasy no longer sends map data to third parties.
     updateIkalogsMap() {
-
-        let cities = $('#map1 .islandTile .cities');
-        let emptyIslands = [];
-        _.each(cities, ($el) => {
-            $el = $($el);
-            let cnt = parseInt($el.text().trim());
-            if ((!isNaN(cnt)) && (cnt === 0)) {
-                let m = $el.parent().attr('title').trim().match(/\[([0-9]+):([0-9]+)\]/);
-                if ((m) && (m.length)) {
-                    let islandId = ISLANDS[m[1]][m[2]][0];
-
-                    if (!this.sentEmptyIslands[islandId]) {
-                        emptyIslands.push(islandId);
-                        this.sentEmptyIslands[islandId] = true;
-                    }
-                }
-            }
-        });
-
-        if (emptyIslands.length) {
-            IkalogsRu.sendWorldEmptyIslands(emptyIslands);
-        }
     }
 
 
@@ -72,20 +49,31 @@ class World extends Parent {
             let activeIsland = this.getActiveIsland();
             let targetIsland = this.getWorldActiveIsland();
 
-            if ((targetIsland.x === activeIsland.x) && (targetIsland.y === activeIsland.y)) {
-                $el.html('00:10');
+            if (!activeIsland || !targetIsland) {
+                $el.html('');
                 return;
             }
 
             let x = targetIsland.x - activeIsland.x;
             let y = targetIsland.y - activeIsland.y;
-            let math = 1200 * Math.sqrt(Math.pow(x, 2) + Math.pow(y, 2));
+            let distance = Math.sqrt(Math.pow(x, 2) + Math.pow(y, 2));
 
-            $el.html(secondToTime(math));
+            // cargo ship time, using this world's speed measured on the transport screen
+            let est = estimateSailing(this._data.cities.selectedCityId, distance);
+            $el.html(`${est.measured ? '' : '≈'}${secondToTime(est.seconds)}`)
+                .attr('title', est.measured
+                    ? 'Cargo ship sailing time from your current city, measured on this world'
+                    : 'Estimate: open Transport goods once on this world to measure its sailing speed');
         }, 400);
     }
 
     getActiveIsland(){
+        let city = this._data.cities[`city_${this._data.cities.selectedCityId}`];
+        let m = city && String(city.coords || '').match(/(\d+)\s*:\s*(\d+)/);
+        if (m) {
+            return { x: getInt(m[1]), y: getInt(m[2]) };
+        }
+
         let res = $('#js_citySelectContainer a').text().split(' ');
 
         if (typeof res !== 'undefined') {

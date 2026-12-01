@@ -15,6 +15,8 @@ import {
     addToLeftMenu
 } from '../../utils.js';
 
+import { rememberWorld, resolveWorld } from '../../data/worldIdentity.js';
+
 const MAP_URL = 'https://ikalogs.ru/tools/map/';
 class Dummy extends Parent {
     constructor() {
@@ -233,8 +235,19 @@ class Dummy extends Parent {
     async openMap() {
         let usernick = $('#GF_toolbar .avatarName a.noViewParameters').attr('title');
         let $li = await addToLeftMenu('image_map', LANGUAGE.getLocalizedString('open_map_text'), true, this.options.get('quick_menu'));
+
+        // On localhost the address has no server/world: use what was remembered on the Gameforge site.
+        rememberWorld();
+        let place = await resolveWorld();
+
         $li.click(() => {
-            window.open(`${MAP_URL}?server=${getServerId()}&world=${getServerWorld().substring(1)}&search=city&nick=${encodeURIComponent(usernick)}`, '_blank');
+            if (!place.known) {
+                execute_js('BubbleTips.bindBubbleTip(1, 11, "IkaEasy does not know this world yet. Open this account once on the normal Gameforge site with IkaEasy on, then the map opens on the right world here too.");');
+                window.open(MAP_URL, '_blank');
+                return;
+            }
+
+            window.open(`${MAP_URL}?server=${getServerId(place.domain)}&world=${place.world.substring(1)}&search=city&nick=${encodeURIComponent(usernick)}`, '_blank');
         });
     }
 

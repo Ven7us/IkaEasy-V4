@@ -24,24 +24,56 @@ class Module extends Parent {
         this.existsCorrds = {};
         this.activeFoundedCoords = 0;
 
-        console.log(11)
-        const islands = await IkalogsRu.getMines();
-        console.log(22)
+        // Optional mine/wonder levels from ikalogs.ru: the search must keep working when that service is down.
+        let islands = {};
+        try {
+            islands = await Promise.race([
+                IkalogsRu.getMines(),
+                new Promise(resolve => setTimeout(() => resolve({}), 5000))
+            ]) || {};
+        } catch (e) {
+            islands = {};
+        }
+        if (typeof islands !== 'object') {
+            islands = {};
+        }
+
         $('#worldmap .islandTile').toArray().forEach(island => this.drawResources(islands, $(island)));
 
-        $(document).off('.dom').on('DOMSubtreeModified.dom', '#worldmap .islandTile', (ev) => {
-            setTimeout(() => {
-                if (!$(ev.currentTarget).hasClass('oceanTile') && !$(ev.currentTarget).find('.ikaeasy-resource').length) {
-                    this.drawResources(islands, $(ev.currentTarget));
-                }
+        // The game reuses the tiles while you scroll and only changes their contents. Browsers removed the
+        // DOMSubtreeModified event this used to listen to, so watch the map with a MutationObserver instead.
+        if (this._observer) {
+            this._observer.disconnect();
+        }
+        const changed = new Set();
+        let timer = null;
+        const map = document.getElementById('map1') || document.getElementById('worldmap');
+        if (map) {
+            this._observer = new MutationObserver((records) => {
+                records.forEach((r) => {
+                    const tile = $(r.target).closest('.islandTile, .oceanTile')[0];
+                    if (tile) {
+                        changed.add(tile);
+                    }
+                });
 
-                this.filterIsland($(ev.currentTarget));
-                this.setFromCounter();
-                this.parent.mapChanged();
-            }, 100);
-        });
+                clearTimeout(timer);
+                timer = setTimeout(() => {
+                    changed.forEach((tile) => {
+                        const $tile = $(tile);
+                        if ($tile.hasClass('islandTile') && !$tile.find('.ikaeasy-resource').length) {
+                            this.drawResources(islands, $tile);
+                        }
+                        this.filterIsland($tile);
+                    });
+                    changed.clear();
+                    this.setFromCounter();
+                    this.parent.mapChanged();
+                }, 100);
+            });
+            this._observer.observe(map, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['title', 'class'] });
+        }
 
-        console.log(1111, $('#ikaeasy_islandsSearch button').length )
         $('#ikaeasy_islandsSearch button').on('click', (e) => {
             this.buttonClick($(e.currentTarget));
         });
@@ -221,8 +253,14 @@ class Module extends Parent {
     }
 
     getSelectedCoord($el){
-        let res = $el.attr('title').split(' ');
-        if (typeof res !== "undefined") {
+        // title is "Name [x:y]"; island names may contain spaces
+        let m = String($el.attr('title') || '').match(/\[(\d+):(\d+)\]/);
+        if (m) {
+            return { x: getInt(m[1]), y: getInt(m[2]) };
+        }
+
+        let res = String($el.attr('title') || '').split(' ');
+        if (res.length > 1) {
             res = res[1].split(':');
 
             return {
@@ -235,7 +273,7 @@ class Module extends Parent {
     }
 
     drawResources(islands, $island) {
-        const [name] = $island.attr('title').split(' ');
+        const [name] = String($island.attr('title') || '').split(' ');
 
         const [wood, mine, wonder] = islands[name] || ['-', '-', '-'];
 

@@ -157,7 +157,8 @@ class Island extends Parent {
                 result['world'] = getServerWorld().substring(1);
                 result['score'] = score;
 
-                IkalogsRu.sendWorld(result);
+                // Island data (players, cities, scores) used to be uploaded to ikalogs.ru here.
+                // Dropped: IkaEasy no longer sends game data to third parties. Local bookkeeping below stays.
                 setItem(`island_v2_${this.islandId}`, 'true', 86400);
 
                 let islandsData = getItem('islands_data') || {};

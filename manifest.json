@@ -76,7 +76,7 @@
         "js/page/*",
         "js/helper/*",
         "js/libs/*",
-        "js/data/*",
+        "js/data/*",
         "js/sandbox/*",
         "js/const.js",
         "js/utils.js",

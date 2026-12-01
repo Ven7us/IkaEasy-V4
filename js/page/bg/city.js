@@ -1,6 +1,7 @@
 import Db from '../../helper/db.js';
 import Parent from './dummy.js';
 import { execute_js, setItem } from '../../utils.js';
+import { getUpgradeCost, isMaxLevel, ensureTables } from '../../data/buildingCosts.js';
 
 class City extends Parent {
     init() {
@@ -109,6 +110,26 @@ class City extends Parent {
 
         this.__watcher_is_updating = false;
         this.updateWatcher();
+        this.loadCostTables();
+    }
+
+    // Loads the game's cost tables for this city's next levels (read-only), then refreshes the overlay once.
+    async loadCostTables() {
+        if (!this._city || !this._city.isOwn) {
+            return;
+        }
+
+        const needs = [];
+        _.each(this._builds, (builds, name) => {
+            _.each(builds, (build) => {
+                const level = (parseInt(build.level) || 0) + (build.completed ? 1 : 0);
+                needs.push({ building: name, level: level + 1 });
+            });
+        });
+
+        if (await ensureTables(needs)) {
+            this.updateWatcher();
+        }
     }
 
     updateWatcher() {
@@ -143,7 +164,7 @@ class City extends Parent {
                 let b_coord = db.pos[name];
                 let b_lvl = parseInt(build.level);
 
-                if ((!b_coord) || (!b_source)) {
+                if (!b_coord) {
                     console.warn(`IKAEASY: Unknown building ${name}`);
                     return;
                 }
@@ -158,16 +179,20 @@ class City extends Parent {
                 let sources_ok = true;
                 let class_icon = 'build_red';
 
-                if (b_source[b_lvl]) {
-                    const resourcesTypesCount = Object.values(b_source[b_lvl]).length;
+                // cost from the game (upgrade window or cost table + reductions), old table only as a fallback
+                const nextCost = isMaxLevel(build, name, b_lvl + 1) ? null : getUpgradeCost(this._city, name, b_lvl + 1, build.position);
+                const nextResources = nextCost ? nextCost.resources : null;
+
+                if (nextResources && _.size(nextResources)) {
+                    const resourcesTypesCount = Object.values(nextResources).length;
                     let enoughPercent = 0;
                     let tooltipData = [];
-                    _.each(b_source[b_lvl], (v, k) => {
+                    _.each(nextResources, (v, k) => {
                         if (v === 0) {
                             return;
                         }
 
-                        let cost = Math.floor(v * this.__watcher_minus[k]);
+                        let cost = v;
                         const currentRes = sourceOnCity[k];
                         let need = currentRes - cost;
                         const percentAdded= currentRes < cost ? currentRes / cost * 100 : 100;
@@ -228,12 +253,12 @@ class City extends Parent {
                         return;
                     }
 
-                    const code = await this.render('js-confirmPopup', {
-                        txtAreYouSure: LANGUAGE.getLocalizedString('city_confirm_downgrade'),
-                        code: `ajaxHandlerCall('/index.php?action=CityScreen&function=demolishBuilding&actionRequest=${this._data.actionRequest}&currentCityId=${this.getCityId()}&cityId=${this.getCityId()}&position=${build.position}&level=${build.level}&backgroundView=city');`
-                    });
-
-                    execute_js(code);
+                    // Opens the game's own demolition window (it asks for confirmation itself); the old direct
+                    // CityScreen/demolishBuilding action no longer exists.
+                    const cityId = this.getCityId();
+                    const position = parseInt(build.position);
+                    const level = parseInt(build.level);
+                    execute_js(`ajaxHandlerCall('?view=buildings_demolition&cityId=${cityId}&position=${position}&level=${level}&templatePosition=${position}&actionRequest=' + ikariam.model.actionRequest);`);
                 });
 
                 $('.watche_up', $block).off('click').click((e) => {

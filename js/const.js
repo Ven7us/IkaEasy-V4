@@ -443,7 +443,11 @@ export const Buildings = {
     GLASSBLOWER: 'glassblowing',
     OPTICIAN: 'optician',
     ALCHEMISTS_TOWER: 'alchemist',
-    FIREWORK_TEST_AREA: 'fireworker'
+    FIREWORK_TEST_AREA: 'fireworker',
+    // added after 2023 (13.0 / 14.0)
+    DOCKYARD: 'dockyard',
+    SHRINE_OF_OLYMPUS: 'shrineOfOlympus',
+    CHRONOS_FORGE: 'chronosForge'
 };
 
 export const BuildingsId = {
@@ -476,7 +480,10 @@ export const BuildingsId = {
     'glassblowing': 20,
     'optician': 25,
     'alchemist': 22,
-    'fireworker': 27
+    'fireworker': 27,
+    'dockyard': 33,
+    'shrineOfOlympus': 34,
+    'chronosForge': 35
 };
 
 export const BuildingsMultiple = {

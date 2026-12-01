@@ -6,6 +6,7 @@ import Win from './helper/win.js';
 import Manager from './data/Manager.js';
 import { Resources, TradeGoodOrdinals } from './const.js';
 import { execute_js } from './utils.js';
+import { captureView as captureBuildingCosts } from './data/buildingCosts.js';
 import sandbox from './sandbox.js';
 
 class Navigation extends Event {
@@ -177,6 +178,9 @@ class Navigation extends Event {
 
         const fileName = dataArr[0];
         const rawHtml = dataArr[1];
+
+        // building windows carry the real upgrade cost; remember it for the cost engine
+        captureBuildingCosts(fileName, rawHtml);
 
         try {
             let {default: controller} = await import(`../js/page/tpl/controllers/${fileName}.controller.js`);

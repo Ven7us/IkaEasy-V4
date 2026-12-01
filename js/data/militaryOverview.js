@@ -899,3 +899,6 @@ export function getActionPoints(city) {
 
     return { available, total };
 }
+
+// Shared with other read-only loaders (building costs) so all IkaEasy requests use one spaced-out queue.
+export { request as gameRequest };

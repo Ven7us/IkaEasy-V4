@@ -474,7 +474,7 @@ class City {
 
         _.each(building, (v, k) => {
             let b = this.getBuildingByType(v);
-            discount[k] = (b) ? b.level : 0;
+            discount[k] = (b) ? Math.min(50, b.level) : 0; // reduction buildings are capped at 50% since 13.0
         });
 
         let r = this._manager.research;
