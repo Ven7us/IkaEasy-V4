@@ -6,7 +6,8 @@
  * Never sends action requests, never touches cookies.
  *
  * Authoritative sources (no double counting):
- *   stationed   -> view=cityMilitary per location (own / occupied / deployed cities)
+ *   stationed   -> view=cityMilitary per own city, view=relatedCities per occupied / deployed city
+ *                  (cityMilitary of a city you don't own only answers "access denied")
  *   moving      -> view=militaryAdvisor  (viewScriptParams.militaryAndFleetMovements)
  *   production  -> view=barracks / view=shipyard per own city
  *   battles     -> movements in an engaged state + view=militaryAdvisorCombatList
@@ -429,6 +430,42 @@ export function readUnitTables(doc, strict = false) {
     return units;
 }
 
+/**
+ * Reads your own units from view=relatedCities (an occupied / allied city). The page has up to three boxes:
+ * your units, other allies' units and the owner's garrison. Only your box has an action column (withdraw,
+ * change home city), so only that table is counted. Units are marked "armybutton slinger" / "fleetbutton ship_ram".
+ * Also returns the event ids of the withdraw links, so the same troops are not counted again as a movement.
+ */
+export function readRelatedCityUnits(doc) {
+    const units = emptyUnits();
+    const eventIds = [];
+    const tables = [...doc.querySelectorAll('table.table01')];
+    const own = tables.filter(table => table.querySelector('th.rowAction'));
+    if (!own.length) {
+        throw new Error(t('mil.err_unit_table'));
+    }
+
+    own.forEach((table) => {
+        table.querySelectorAll('td.rowTroop .troops [class]').forEach((el) => {
+            addUnit(units, unitTypeFromClass(el.getAttribute('class')), toInt(el.textContent));
+        });
+        table.querySelectorAll('a[href*="abortFleetOperation"]').forEach((a) => {
+            const id = toInt((a.getAttribute('href').match(/[?&]eventId=(\d+)/) || [])[1]);
+            id && eventIds.push(id);
+        });
+    });
+
+    return { units, eventIds };
+}
+
+function parseGarrison(view, html, strict = false) {
+    if (view === 'relatedCities') {
+        return readRelatedCityUnits(parseHtml(html));
+    }
+
+    return { units: parseCityMilitary(html, strict), eventIds: [] };
+}
+
 function storeActionPoints(cityId, resp) {
     const header = resp.commands.updateGlobalData && resp.commands.updateGlobalData.headerData;
     if (!header || typeof header.maxActionPoints === 'undefined') {
@@ -440,7 +477,7 @@ function storeActionPoints(cityId, resp) {
     city.save();
 }
 
-function storeGarrison(location, units, entry = {}) {
+function storeGarrison(location, units, entry = {}, eventIds = []) {
     // Keep the existing per-city military store in sync for own cities.
     if (location.relationship === Relationship.OWN) {
         const mil = Front.ikaeasyData.getCity(location.id).military;
@@ -448,8 +485,13 @@ function storeGarrison(location, units, entry = {}) {
         Front.ikaeasyData.save();
     }
 
-    cache.garrison[location.id] = _.assign(entry, { status: 'ok', at: _.now(), units, error: null });
+    cache.garrison[location.id] = _.assign(entry, { status: 'ok', at: _.now(), units, eventIds, error: null });
     EmpireCache.commit('military', ['garrison', location.id], entry);
+}
+
+/** The game shows your troops in your own cities with cityMilitary and in occupied / allied cities with relatedCities. */
+export function garrisonView(relationship) {
+    return relationship === Relationship.OWN ? 'cityMilitary' : 'relatedCities';
 }
 
 export async function loadGarrison(location, force = false, pace = REQUEST_GAP) {
@@ -465,28 +507,51 @@ export async function loadGarrison(location, force = false, pace = REQUEST_GAP) 
         error: null
     };
 
+    let resp = null;
     try {
-        const resp = await request({
-            view: 'cityMilitary',
+        const view = garrisonView(location.relationship);
+        const params = {
+            view,
             activeTab: 'tabUnits',
             cityId: location.id,
             currentCityId: location.id
-        }, pace);
+        };
+        if (view === 'relatedCities') {
+            // same parameters the game sends when it opens your troops in an occupied / allied city
+            _.assign(params, { backgroundView: 'city', templateView: view });
+        }
 
-        const units = parseCityMilitary(changeViewHtml(resp, 'cityMilitary')[1]);
+        resp = await request(params, pace);
+        const { units, eventIds } = parseGarrison(view, changeViewHtml(resp, view)[1]);
         log(`city ${location.id}: parsed ${sumUnits(units)} units`);
 
         if (location.relationship === Relationship.OWN) {
             storeActionPoints(location.id, resp);
         }
 
-        storeGarrison(location, units, entry);
+        storeGarrison(location, units, entry, eventIds);
     } catch (e) {
         log(`city ${location.id}: parser/request failure`, e.message);
+        if (resp) {
+            // what the game actually answered (token removed), to diagnose views that changed
+            const cv = resp.commands.changeView;
+            log(`city ${location.id} (${location.relationship}) response:`, {
+                commands: Object.keys(resp.commands),
+                view: Array.isArray(cv) ? cv[0] : null,
+                raw: resp.raw.replace(/("actionRequest"\s*:\s*")[^"]*/g, '$1***').slice(0, 6000)
+            });
+        }
         _.assign(entry, { status: 'error', error: e.message });
     }
 
     return entry;
+}
+
+/** Event ids of armies / fleets known to be stationed in a city (they must not count as in transit too). */
+export function stationedEventIds() {
+    const ids = new Set();
+    _.each(cache.garrison, g => _.each(g && g.eventIds, id => ids.add(id)));
+    return ids;
 }
 
 export function getGarrison(cityId) {
@@ -1035,17 +1100,18 @@ export function captureView(view, params, resp) {
     const cityId = toInt(params.cityId) || null;
 
     switch (view) {
-        case 'cityMilitary': {
+        case 'cityMilitary':
+        case 'relatedCities': {
             const rel = cityId && relationshipOf(cityId);
-            if (!rel || rel === Relationship.OTHER) {
+            if (!rel || rel === Relationship.OTHER || garrisonView(rel) !== view) {
                 return false;
             }
             if (cache.garrison[cityId] && cache.garrison[cityId].status === 'loading') {
                 return false;
             }
 
-            const units = parseCityMilitary(changeViewHtml(resp, view)[1], true);
-            storeGarrison({ id: cityId, relationship: rel }, units);
+            const { units, eventIds } = parseGarrison(view, changeViewHtml(resp, view)[1], true);
+            storeGarrison({ id: cityId, relationship: rel }, units, {}, eventIds);
             log(`city ${cityId}: captured ${sumUnits(units)} units from the game`);
             return true;
         }

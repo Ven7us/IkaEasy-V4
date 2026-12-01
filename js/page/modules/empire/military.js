@@ -6,7 +6,7 @@ import { Buildings } from '../../../const.js';
 import * as EmpireCache from '../../../data/empireCache.js';
 import {
     LAND_UNITS, NAVY_UNITS, unitName, missionLabel, GAME_UNIT_CLASSES, Relationship, emptyUnits, sumUnits,
-    getLocations, loadGarrison, getGarrison, loadMovements, getMovements,
+    getLocations, loadGarrison, getGarrison, loadMovements, getMovements, stationedEventIds,
     loadProduction, getProduction, loadCombats, getCombats, unitImageCandidates, UNIT_SPRITES
 } from '../../../data/militaryOverview.js';
 
@@ -67,6 +67,10 @@ function mergeUnits(target, units) {
             target[b][type] = (target[b][type] || 0) + cnt;
         });
     });
+}
+
+function toEventId(id) {
+    return parseInt(id, 10) || 0;
 }
 
 export function formatDuration(ms) {
@@ -283,7 +287,9 @@ class Module extends Parent {
         let oldest = null;
         let failed = 0;
 
-        this.ownMovements().forEach(m => mergeUnits(transit, m.units));
+        // troops already counted as stationed (relatedCities withdraw link) are not added again as in transit
+        const stationedIds = stationedEventIds();
+        this.ownMovements().filter(m => !stationedIds.has(toEventId(m.id))).forEach(m => mergeUnits(transit, m.units));
         locations.filter(l => l.relationship === Relationship.OWN).forEach((l) => {
             const p = getProduction(l.id);
             p && p.queues && p.queues.forEach(q => q.items.forEach(i => mergeUnits(production, i.units)));

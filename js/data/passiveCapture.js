@@ -10,7 +10,7 @@
 import { findServerTime, captureView } from './militaryOverview.js';
 import { captureSafehouse } from './espionage.js';
 
-const VIEWS = ['cityMilitary', 'barracks', 'shipyard', 'militaryAdvisor', 'militaryAdvisorCombatList', 'safehouse'];
+const VIEWS = ['cityMilitary', 'relatedCities', 'barracks', 'shipyard', 'militaryAdvisor', 'militaryAdvisorCombatList', 'safehouse'];
 
 function queryParams(str) {
     const out = {};
