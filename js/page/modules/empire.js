@@ -3,12 +3,6 @@ import Parent from './dummy.js';
 import { addToLeftMenu } from '../../utils.js';
 import * as EmpireRefresh from '../../data/empireRefresh.js';
 
-const BG_STATUS = {
-    off: 'off',
-    paused: 'paused (tab hidden)',
-    idle: 'idle',
-    refreshing: 'refreshing'
-};
 
 class Module extends Parent {
     init() {
@@ -71,7 +65,8 @@ class Module extends Parent {
         const $state = $bar.find('.ie-bg-refresh-state');
         const show = (s) => {
             const state = (s && s.state) || 'idle';
-            $state.text(`— ${BG_STATUS[state] || state}${state === 'refreshing' && s.left ? ` (${s.left} left)` : ''}`);
+            const left = state === 'refreshing' && s.left ? ` (${LANGUAGE.getLocalizedString('empire.bg_left', { COUNT: s.left })})` : '';
+            $state.text(`— ${LANGUAGE.getLocalizedString(`empire.bg_${state}`)}${left}`);
         };
 
         $bar.find('.ie-bg-refresh-toggle').change((e) => {

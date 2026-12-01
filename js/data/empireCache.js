@@ -70,22 +70,23 @@ export function isStale(at) {
 
 /** "just now", "4 min ago", "2 h 5 min ago", "3 d ago" */
 export function ago(ts) {
+    const t = (key, params) => LANGUAGE.getLocalizedString(key, params);
     if (!ts) {
-        return 'never';
+        return t('time.never');
     }
 
     const min = Math.floor((_.now() - ts) / 60000);
     if (min < 1) {
-        return 'just now';
+        return t('time.just_now');
     }
     if (min < 60) {
-        return `${min} min ago`;
+        return t('time.min_ago', { MIN: min });
     }
     if (min < 1440) {
-        return `${Math.floor(min / 60)} h ${min % 60} min ago`;
+        return t('time.h_min_ago', { H: Math.floor(min / 60), MIN: min % 60 });
     }
 
-    return `${Math.floor(min / 1440)} d ago`;
+    return t('time.d_ago', { D: Math.floor(min / 1440) });
 }
 
 /* ------------------------------------------------------------------ */

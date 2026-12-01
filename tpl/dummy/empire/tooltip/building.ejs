@@ -21,7 +21,7 @@
                 </div>
             <% } %>
         <% } else if (data.cost_unknown) { %>
-            <div class="center">Cost not loaded yet. Open the Empire Manager again in a moment, or open this building once.</div>
+            <div class="center"><%= lget('cost.not_loaded') %></div>
         <% } else { %>
             <% _.each(data.resources, function(v, k) { %>
                 <div>
@@ -35,12 +35,10 @@
                 </div>
             <% }) %>
             <% if (data.time_text) { %>
-                <div class="ie-cost-time" style="margin-top: 3px">Build time: <%= data.time_text %><% if (data.forge) { %> (Chronos' Forge &minus;<%= data.forge %>%)<% } %></div>
+                <div class="ie-cost-time" style="margin-top: 3px"><%= lget('cost.build_time', {TIME: data.time_text}) %><% if (data.forge) { %> <%= lget('cost.forge', {PCT: data.forge}) %><% } %></div>
             <% } %>
             <div class="ie-cost-source" style="margin-top: 3px; font-size: 10px; color: #8b6b45">
-                <% if (data.cost_source === 'game') { %>From the game's upgrade window
-                <% } else if (data.cost_source === 'table') { %>From the game's cost table with your reductions
-                <% } else if (data.cost_source === 'old') { %>Old estimate (costs before game update 13.0.2)<% } %>
+                <% if (['game', 'table', 'old'].indexOf(data.cost_source) > -1) { %><%= lget('cost.source_' + data.cost_source) %><% } %>
             </div>
         <% } %>
     </div>

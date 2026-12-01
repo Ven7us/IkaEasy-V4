@@ -36,15 +36,22 @@ export const NAVY_UNITS = [
     Military.PADDLE_SPEED_SHIP, Military.BALLOON_CARRIER, Military.TENDER
 ];
 
-export const UNIT_NAMES = {
-    phalanx: 'Hoplite', steamgiant: 'Steam Giant', spearman: 'Spearman', swordsman: 'Swordsman',
-    slinger: 'Slinger', archer: 'Archer', marksman: 'Sulphur Carabineer', ram: 'Battering Ram',
-    catapult: 'Catapult', mortar: 'Mortar', gyrocopter: 'Gyrocopter', bombardier: 'Balloon-Bombardier',
-    cook: 'Cook', medic: 'Doctor', spartan: 'Spartan', barbarian: 'Barbarian',
-    ship_ram: 'Ram Ship', ship_flamethrower: 'Fire Ship', ship_steamboat: 'Steam Ram',
-    ship_ballista: 'Ballista Ship', ship_catapult: 'Catapult Ship', ship_mortar: 'Mortar Ship',
-    ship_rocketship: 'Rocket Ship', ship_submarine: 'Diving Boat', ship_paddlespeedship: 'Paddle Speedboat',
-    ship_ballooncarrier: 'Balloon Carrier', ship_tender: 'Tender'
+function t(key, params) {
+    return LANGUAGE.getLocalizedString(key, params);
+}
+
+/** Translated unit name ("unit.<type>" in lang/*.js, English if a language has none). */
+export function unitName(type) {
+    const name = t(`unit.${type}`);
+    return name === `unit.${type}` ? type : name;
+}
+
+/**
+ * Units IkaEasy has no sprite for are drawn with the game's own CSS classes, exactly like the game does
+ * (e.g. the Spartan: <div class="army s319">), so the game's stylesheet supplies the icon.
+ */
+export const GAME_UNIT_CLASSES = {
+    spartan: 'army s319'
 };
 
 // Same column order the existing cityMilitary page parser relies on (fallback only).
@@ -60,19 +67,29 @@ const CITY_MILITARY_NAVY_ORDER = {
     10: Military.PADDLE_SPEED_SHIP, 11: Military.BALLOON_CARRIER, 12: Military.TENDER
 };
 
+// labels: "mil.mission_<key>" in lang/*.js
 const MISSIONS = {
-    deployarmy: { label: 'Troop deployment', branch: 'land' },
-    deploynavy: { label: 'Fleet deployment', branch: 'navy' },
-    plunder: { label: 'Pillage', branch: 'land' },
-    occupy: { label: 'Occupation', branch: 'land' },
-    blockade: { label: 'Blockade', branch: 'navy' },
-    defend: { label: 'Defend city', branch: 'land' },
-    defend_port: { label: 'Defend port', branch: 'navy' },
-    piracyRaid: { label: 'Piracy raid', branch: 'navy' },
-    transport: { label: 'Transport', branch: 'navy' },
-    trade: { label: 'Trade', branch: 'navy' },
-    colonize: { label: 'Colonization', branch: 'navy' }
+    deployarmy: { branch: 'land' },
+    deploynavy: { branch: 'navy' },
+    plunder: { branch: 'land' },
+    occupy: { branch: 'land' },
+    blockade: { branch: 'navy' },
+    defend: { branch: 'land' },
+    defend_port: { branch: 'navy' },
+    piracyRaid: { branch: 'navy' },
+    transport: { branch: 'navy' },
+    trade: { branch: 'navy' },
+    colonize: { branch: 'navy' }
 };
+
+/** Mission name in the current language; the game's own text for missions IkaEasy does not know. */
+export function missionLabel(missionKey, missionText) {
+    if (MISSIONS[missionKey]) {
+        return t(`mil.mission_${missionKey}`);
+    }
+
+    return missionText || t('mil.mission_unknown');
+}
 const CIVILIAN_MISSIONS = ['transport', 'trade', 'colonize'];
 
 const KNOWN_UNITS = new Set([...LAND_UNITS, ...NAVY_UNITS]);
@@ -193,12 +210,12 @@ function doRequest(params) {
                 try {
                     json = JSON.parse(text);
                 } catch (e) {
-                    reject(new Error('Unexpected response from game (session expired or local server not ready?)'));
+                    reject(new Error(t('mil.err_unexpected')));
                     return;
                 }
 
                 if (!Array.isArray(json)) {
-                    reject(new Error('Unexpected response format'));
+                    reject(new Error(t('mil.err_format')));
                     return;
                 }
 
@@ -218,7 +235,7 @@ function doRequest(params) {
                 resolve({ raw: text, commands, fetchedAt: _.now(), serverTime: findServerTime(commands) });
             },
             error: (xhr, status) => {
-                reject(new Error(`Request failed (${status || xhr.status})`));
+                reject(new Error(t('mil.err_request', { STATUS: status || xhr.status })));
             }
         });
     });
@@ -289,7 +306,7 @@ function serverToLocal(serverTs, serverNow, fetchedAt) {
 function changeViewHtml(resp, view) {
     const cv = resp.commands.changeView;
     if (!Array.isArray(cv) || typeof cv[1] !== 'string') {
-        throw new Error(`No ${view} content in response`);
+        throw new Error(t('mil.err_no_content', { VIEW: view }));
     }
 
     return cv;
@@ -344,12 +361,19 @@ export function getLocations() {
 
 // strict: both tabs must be present (used for responses we did not request ourselves)
 function parseCityMilitary(html, strict = false) {
-    const doc = parseHtml(html);
+    return readUnitTables(parseHtml(html), strict);
+}
+
+/**
+ * Reads the "troops in town" tables (#tabUnits / #tabShips) of a document or element. Units are recognised
+ * by their game class (e.g. "army s319" = Spartan), so new or reordered columns are still counted.
+ */
+export function readUnitTables(doc, strict = false) {
     const units = emptyUnits();
     let found = false;
 
     if (strict && !(doc.querySelector('#tabUnits') && doc.querySelector('#tabShips'))) {
-        throw new Error('Incomplete unit table');
+        throw new Error(t('mil.err_incomplete_table'));
     }
 
     [['#tabUnits', CITY_MILITARY_LAND_ORDER], ['#tabShips', CITY_MILITARY_NAVY_ORDER]].forEach(([sel, fallbackOrder]) => {
@@ -399,7 +423,7 @@ function parseCityMilitary(html, strict = false) {
     });
 
     if (!found) {
-        throw new Error('Could not read the unit table (game layout changed?)');
+        throw new Error(t('mil.err_unit_table'));
     }
 
     return units;
@@ -542,7 +566,7 @@ function normalizeMovement(mov, serverNow, fetchedAt) {
     return {
         id: ev.id,
         missionKey,
-        missionLabel: missionInfo ? missionInfo.label : (ev.missionText || 'Unknown mission'),
+        missionLabel: missionLabel(missionKey, ev.missionText),
         missionText: ev.missionText || '',
         state,
         returning,
@@ -625,7 +649,7 @@ export async function loadMovements(force = false, pace = REQUEST_GAP) {
             const cv = changeViewHtml(resp, 'militaryAdvisor');
             const params = cv[2] && cv[2].viewScriptParams;
             if (!params || !Array.isArray(params.militaryAndFleetMovements)) {
-                throw new Error('Movement list not found in military advisor response');
+                throw new Error(t('mil.err_no_movement_list'));
             }
 
             raw = params.militaryAndFleetMovements;
@@ -809,7 +833,7 @@ export async function loadProduction(cityId, force = false, pace = REQUEST_GAP) 
     try {
         const city = Front.ikaeasyData.getCity(cityId);
         if (!city.buildings) {
-            throw new Error('Building positions unknown - open this city once (or sync the Resources tab)');
+            throw new Error(t('mil.err_positions_unknown'));
         }
 
         const queues = [];

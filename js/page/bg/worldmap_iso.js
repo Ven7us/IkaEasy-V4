@@ -61,9 +61,7 @@ class World extends Parent {
             // cargo ship time, using this world's speed measured on the transport screen
             let est = estimateSailing(this._data.cities.selectedCityId, distance);
             $el.html(`${est.measured ? '' : '≈'}${secondToTime(est.seconds)}`)
-                .attr('title', est.measured
-                    ? 'Cargo ship sailing time from your current city, measured on this world'
-                    : 'Estimate: open Transport goods once on this world to measure its sailing speed');
+                .attr('title', LANGUAGE.getLocalizedString(est.measured ? 'map.sail_measured' : 'map.sail_estimate'));
         }, 400);
     }
 

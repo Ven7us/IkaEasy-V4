@@ -7,11 +7,11 @@
 
     <div class="ie-empire-syncline">
         <% if (data.syncing) { %>
-            <span class="ie-mil-loading ie-mil-updating"><img src="<%= url('/images/loading.gif') %>" /> Updating cities...</span>
+            <span class="ie-mil-loading ie-mil-updating"><img src="<%= url('/images/loading.gif') %>" /> <%= lget('empire.updating_cities') %></span>
         <% } %>
-        <span class="<%= data.staleCount ? 'ie-mil-stale' : '' %>" title="Oldest city data shown. Stale = older than the refresh interval.">
-            Last updated: <b><%= data.lastUpdated || '—' %></b>
-            <% if (data.staleCount) { %><span class="ie-mil-badge ie-mil-badge-stale"><%= data.staleCount %> stale</span><% } %>
+        <span class="<%= data.staleCount ? 'ie-mil-stale' : '' %>" title="<%- lget('empire.oldest_city_hint') %>">
+            <%= lget('empire.last_updated') %> <b><%= data.lastUpdated || '—' %></b>
+            <% if (data.staleCount) { %><span class="ie-mil-badge ie-mil-badge-stale"><%= lget('empire.n_stale', {COUNT: data.staleCount}) %></span><% } %>
         </span>
     </div>
 
@@ -24,7 +24,7 @@
     <table class="table01 dotted empire-resource-table">
         <thead>
         <tr>
-            <th class="center empire_city"><a id="empire_sync" href="#" class="<%= data.syncing ? 'rotate' : '' %>" title="Refresh all cities now"></a><%- LANGUAGE.getLocalizedString('empire.city') %></th>
+            <th class="center empire_city"><a id="empire_sync" href="#" class="<%= data.syncing ? 'rotate' : '' %>" title="<%- lget('empire.refresh_all_cities') %>"></a><%- LANGUAGE.getLocalizedString('empire.city') %></th>
             <th class="empire_transport"><div></div></th>
             <th class="empire-resources empire-resources-corruption empire-border-right-dotted"><div></div></th>
             <th class="empire-resources empire-resources-population empire-border-right-dotted" colspan="2"><div></div></th>
@@ -54,13 +54,13 @@
                     <span><%- city.coords %> <%- city.name %></span>
                     <% let ap = city._ap || {}; %>
                     <em class="ie-ap <%= ap.available === 0 ? 'ie-ap-zero' : '' %> <%= ap.available === null ? 'ie-ap-unknown' : '' %>"
-                        title="Action points: available / total. Available is the last value the game reported for this city; total is derived from the Town Hall level.">
-                        <%= ap.available === null || ap.available === undefined ? '?' : ap.available %> / <%= ap.total || '?' %> AP
+                        title="<%- lget('empire.ap_hint') %>">
+                        <%= ap.available === null || ap.available === undefined ? '?' : ap.available %> / <%= ap.total || '?' %> <%= lget('empire.ap') %>
                     </em>
                     <% if (row.refreshing) { %>
-                        <em class="ie-row-state ie-row-state-updating">updating…</em>
+                        <em class="ie-row-state ie-row-state-updating"><%= lget('mil.updating') %></em>
                     <% } else if (row.stale) { %>
-                        <em class="ie-row-state ie-row-state-stale" title="City data from <%= row.ago %>">stale · <%= row.ago %></em>
+                        <em class="ie-row-state ie-row-state-stale" title="<%- lget('empire.city_data_from', {AGO: row.ago}) %>"><%= lget('mil.stale_ago', {AGO: row.ago}) %></em>
                     <% } %>
                 </td>
                 <td class="empire_transport">

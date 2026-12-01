@@ -78,19 +78,19 @@ class Page extends Parent {
         const s = this._ships;
         let html;
         if (s && s.transporter) {
-            const parts = [`Cargo ship: <b>${fmt(s.transporter)}</b>`];
+            const parts = [t('transport.cap_cargo', { AMOUNT: fmt(s.transporter) })];
             if (s.freighter) {
-                parts.push(`Freighter: <b>${fmt(s.freighter)}</b>`);
+                parts.push(t('transport.cap_freighter', { AMOUNT: fmt(s.freighter) }));
             }
-            html = `Capacity per ship, read from the game: ${parts.join(' &middot; ')}.`;
+            html = t('transport.capacity', { LIST: parts.join(' &middot; ') });
             if ($('#useFreighters').length && s.freighter) {
-                html += ' Freighters sail slower; the game updates the journey time when you select them.';
+                html += ' ' + t('transport.freighters_slower');
             }
             if (s.source !== 'game') {
-                html += ` <span class="ie-tr-muted">(from ${s.source})</span>`;
+                html += ` <span class="ie-tr-muted">${t('transport.from_source', { SOURCE: _.escape(s.source) })}</span>`;
             }
         } else {
-            html = '<span class="ie-tr-warn">IkaEasy could not read the ship capacity from this page. The amount buttons are off; the game\'s own controls still work.</span>';
+            html = `<span class="ie-tr-warn">${t('transport.no_capacity')}</span>`;
         }
 
         $box.append(`<div class="ie-tr-shipinfo">${html}</div>`);
@@ -158,9 +158,10 @@ class Page extends Parent {
             const sign = sum < 0 ? '−' : '+';
 
             $b.text(Math.abs(ships) === 1 ? sign : sign + shortAmount(Math.abs(sum)));
+            const amount = `${sign}${fmt(Math.abs(sum))}`;
             $b.attr('title', freighters
-                ? `${sign}${fmt(Math.abs(sum))}: one Freighter load`
-                : `${sign}${fmt(Math.abs(sum))}: ${Math.abs(ships)} cargo ship${Math.abs(ships) === 1 ? '' : 's'}`);
+                ? t('transport.one_freighter_load', { AMOUNT: amount })
+                : t(Math.abs(ships) === 1 ? 'transport.one_cargo_ship' : 'transport.n_cargo_ships', { AMOUNT: amount, COUNT: Math.abs(ships) }));
         });
     }
 
@@ -204,7 +205,7 @@ class Page extends Parent {
         const res = RESOURCE_IDS.find((r) => $li.hasClass(r));
         const stock = (this._ships && this._ships.goods && res in this._ships.goods) ? this._ships.goods[res] : null;
         if (stock !== null && actual >= stock) {
-            $hint.text('That is all this city has.').show();
+            $hint.text(t('transport.all_city_has')).show();
             return;
         }
 
@@ -218,9 +219,10 @@ class Page extends Parent {
 
         if ($('#useFreighters').length && cap.freighter && needed > selected && selected < free) {
             const n = Math.min(needed, free);
-            $hint.html(`Not enough cargo space. <a href="#" class="ie-tr-add-freighters" data-freighters="${n}" data-target="${reachable}">Use ${n} Freighter${n === 1 ? '' : 's'}</a>`).show();
+            const use = n === 1 ? t('transport.use_one_freighter') : t('transport.use_n_freighters', { COUNT: n });
+            $hint.html(`${t('transport.no_space')} <a href="#" class="ie-tr-add-freighters" data-freighters="${n}" data-target="${reachable}">${use}</a>`).show();
         } else {
-            $hint.text('Not enough cargo space for more.').show();
+            $hint.text(t('transport.no_space_more')).show();
         }
     }
 
@@ -407,6 +409,10 @@ class Page extends Parent {
 }
 
 // thousands separator as the game shows it
+function t(key, params) {
+    return LANGUAGE.getLocalizedString(key, params);
+}
+
 function fmt(n) {
     const sep = (Front.data.localizationStrings && Front.data.localizationStrings.thousandSeperator) || ',';
     return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, sep);

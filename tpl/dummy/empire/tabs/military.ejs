@@ -1,41 +1,40 @@
 <div class="ie-mil">
     <div class="ie-mil-header">
         <ul class="tabmenu ie-mil-subtabs">
-            <li data-subtab="overview"   class="tab <%= data.subtab === 'overview'   ? 'selected' : '' %>"><b>Overview</b></li>
-            <li data-subtab="production" class="tab <%= data.subtab === 'production' ? 'selected' : '' %>"><b>Production</b></li>
-            <li data-subtab="movements"  class="tab <%= data.subtab === 'movements'  ? 'selected' : '' %>"><b>Movements</b></li>
-            <li data-subtab="battles"    class="tab <%= data.subtab === 'battles'    ? 'selected' : '' %>"><b>Battles</b></li>
+            <% _.each(['overview', 'production', 'movements', 'battles'], function(sub) { %>
+                <li data-subtab="<%= sub %>" class="tab <%= data.subtab === sub ? 'selected' : '' %>"><b><%= lget('mil.' + sub) %></b></li>
+            <% }) %>
         </ul>
 
         <div class="ie-mil-toolbar">
             <div class="ie-mil-filters">
                 <% if (data.subtab === 'overview') { %>
-                    <span class="ie-mil-filter-label">Show:</span>
-                    <% _.each([['all', 'All locations'], ['own', 'Own'], ['occupied', 'Occupied'], ['ally', 'Allies']], function(f) { %>
-                        <a href="#" data-rel-filter="<%= f[0] %>" class="ie-mil-filter <%= data.relFilter === f[0] ? 'active' : '' %>"><%= f[1] %></a>
+                    <span class="ie-mil-filter-label"><%= lget('mil.show') %></span>
+                    <% _.each([['all', 'mil.filter_all_locations'], ['own', 'mil.filter_own'], ['occupied', 'mil.filter_occupied'], ['ally', 'mil.filter_allies']], function(f) { %>
+                        <a href="#" data-rel-filter="<%= f[0] %>" class="ie-mil-filter <%= data.relFilter === f[0] ? 'active' : '' %>"><%= lget(f[1]) %></a>
                     <% }) %>
                     <span class="ie-mil-sep"></span>
                 <% } %>
                 <% if (data.subtab !== 'battles') { %>
-                    <% _.each([['all', 'Land + Navy'], ['land', 'Land'], ['navy', 'Navy']], function(f) { %>
-                        <a href="#" data-branch-filter="<%= f[0] %>" class="ie-mil-filter <%= data.branchFilter === f[0] ? 'active' : '' %>"><%= f[1] %></a>
+                    <% _.each([['all', 'mil.land_navy'], ['land', 'mil.land'], ['navy', 'mil.navy']], function(f) { %>
+                        <a href="#" data-branch-filter="<%= f[0] %>" class="ie-mil-filter <%= data.branchFilter === f[0] ? 'active' : '' %>"><%= lget(f[1]) %></a>
                     <% }) %>
                 <% } %>
                 <% if (data.subtab === 'overview') { %>
                     <span class="ie-mil-sep"></span>
-                    <a href="#" class="ie-mil-filter ie-mil-collapse-all" data-collapse="0">Expand all</a>
-                    <a href="#" class="ie-mil-filter ie-mil-collapse-all" data-collapse="1">Collapse all</a>
+                    <a href="#" class="ie-mil-filter ie-mil-collapse-all" data-collapse="0"><%= lget('mil.expand_all') %></a>
+                    <a href="#" class="ie-mil-filter ie-mil-collapse-all" data-collapse="1"><%= lget('mil.collapse_all') %></a>
                 <% } %>
             </div>
 
             <div class="ie-mil-status">
                 <% if (data.loading) { %>
-                    <span class="ie-mil-loading"><img src="<%= url('/images/loading.gif') %>" /> Loading military data...</span>
+                    <span class="ie-mil-loading"><img src="<%= url('/images/loading.gif') %>" /> <%= lget('mil.loading') %></span>
                 <% } else if (data.updating) { %>
-                    <span class="ie-mil-loading ie-mil-updating"><img src="<%= url('/images/loading.gif') %>" /> Updating in background...</span>
+                    <span class="ie-mil-loading ie-mil-updating"><img src="<%= url('/images/loading.gif') %>" /> <%= lget('mil.updating_bg') %></span>
                 <% } %>
-                <span class="ie-mil-updated <%= data.stale ? 'ie-mil-stale' : '' %>" title="Oldest data shown on this tab. Stale = older than the refresh interval.">Last updated: <b><%= data.lastUpdated || '—' %></b><% if (data.stale) { %> <span class="ie-mil-badge ie-mil-badge-stale">stale</span><% } %></span>
-                <a href="#" class="button ie-mil-refresh <%= data.loading ? 'ie-mil-disabled' : '' %>">Refresh</a>
+                <span class="ie-mil-updated <%= data.stale ? 'ie-mil-stale' : '' %>" title="<%- lget('mil.last_updated_hint') %>"><%= lget('mil.last_updated') %> <b><%= data.lastUpdated || '—' %></b><% if (data.stale) { %> <span class="ie-mil-badge ie-mil-badge-stale"><%= lget('mil.stale') %></span><% } %></span>
+                <a href="#" class="button ie-mil-refresh <%= data.loading ? 'ie-mil-disabled' : '' %>"><%= lget('mil.refresh') %></a>
             </div>
         </div>
     </div>

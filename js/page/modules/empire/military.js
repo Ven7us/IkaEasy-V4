@@ -5,17 +5,18 @@ import { execute_js } from '../../../utils.js';
 import { Buildings } from '../../../const.js';
 import * as EmpireCache from '../../../data/empireCache.js';
 import {
-    LAND_UNITS, NAVY_UNITS, UNIT_NAMES, Relationship, emptyUnits, sumUnits,
+    LAND_UNITS, NAVY_UNITS, unitName, missionLabel, GAME_UNIT_CLASSES, Relationship, emptyUnits, sumUnits,
     getLocations, loadGarrison, getGarrison, loadMovements, getMovements,
     loadProduction, getProduction, loadCombats, getCombats, unitImageCandidates, UNIT_SPRITES
 } from '../../../data/militaryOverview.js';
 
-const REL_LABELS = {
-    [Relationship.OWN]: 'Own city',
-    [Relationship.OCCUPIED]: 'Occupied',
-    [Relationship.ALLY]: 'Ally',
-    [Relationship.OTHER]: 'Other'
-};
+function t(key, params) {
+    return LANGUAGE.getLocalizedString(key, params);
+}
+
+function relLabel(rel) {
+    return t(`mil.rel_${rel}`);
+}
 
 // UI state survives switching between Empire Manager tabs.
 const ui = {
@@ -29,13 +30,21 @@ const ui = {
 const imageState = {};
 
 function unitEntry(type, count) {
+    const name = unitName(type);
     const sprite = UNIT_SPRITES[type];
     if (sprite) {
-        return { type, name: UNIT_NAMES[type] || type, count, sprite: sprite[0], spriteX: sprite[1] };
+        return { type, name, count, sprite: sprite[0], spriteX: sprite[1] };
     }
 
     const candidates = unitImageCandidates(type).slice(imageState[type] || 0);
-    return { type, name: UNIT_NAMES[type] || type, count, img: candidates[0], imgFallback: candidates.slice(1).join('|') };
+    const entry = { type, name, count, img: candidates[0], imgFallback: candidates.slice(1).join('|') };
+
+    // the game's own icon class; the image list above is only used if the game's stylesheet lacks it
+    if (GAME_UNIT_CLASSES[type] && !imageState[`${type}:noGameClass`]) {
+        entry.gameClass = GAME_UNIT_CLASSES[type];
+    }
+
+    return entry;
 }
 
 function unitList(map, order) {
@@ -62,11 +71,11 @@ function mergeUnits(target, units) {
 
 export function formatDuration(ms) {
     if (ms === null || ms === undefined) {
-        return 'unknown';
+        return t('time.unknown');
     }
 
     if (ms <= 0) {
-        return 'now';
+        return t('time.now');
     }
 
     let s = Math.floor(ms / 1000);
@@ -74,21 +83,22 @@ export function formatDuration(ms) {
     const h = Math.floor(s / 3600); s %= 3600;
     const m = Math.floor(s / 60); s %= 60;
     const pad = n => (n < 10 ? `0${n}` : `${n}`);
+    const [cd, ch, cm, cs] = ['char_day', 'char_hour', 'char_minute', 'char_second'].map(k => t(k));
 
     if (d) {
-        return `${d}d ${h}h ${pad(m)}m`;
+        return `${d}${cd} ${h}${ch} ${pad(m)}${cm}`;
     }
 
     if (h) {
-        return `${h}h ${pad(m)}m ${pad(s)}s`;
+        return `${h}${ch} ${pad(m)}${cm} ${pad(s)}${cs}`;
     }
 
-    return `${m}m ${pad(s)}s`;
+    return `${m}${cm} ${pad(s)}${cs}`;
 }
 
 function formatClock(ts) {
     if (!ts) {
-        return 'unknown';
+        return t('time.unknown');
     }
 
     const d = new Date(ts);
@@ -295,7 +305,7 @@ class Module extends Parent {
             const view = unitsView(units);
 
             return _.assign({}, loc, view, this.entryState(g), {
-                relLabel: REL_LABELS[loc.relationship],
+                relLabel: relLabel(loc.relationship),
                 status: g ? g.status : 'pending',
                 error: g ? g.error : null,
                 hasData: !!(g && g.units),
@@ -386,7 +396,7 @@ class Module extends Parent {
                     cityId: loc.id,
                     cityName: loc.name,
                     coords: loc.coords,
-                    building: isNavy ? 'Shipyard' : 'Barracks',
+                    building: isNavy ? t('mil.shipyard') : t('mil.barracks'),
                     cached: q.cached,
                     error: q.error || null,
                     items
@@ -416,6 +426,8 @@ class Module extends Parent {
         const from = m.returning ? m.target : m.origin;
         const to = m.returning ? m.origin : m.target;
         const v = unitsView(m.units);
+        // translated now (cached movements may come from a session in another language)
+        const mission = missionLabel(m.missionKey, m.missionText);
 
         return {
             id: m.id,
@@ -423,8 +435,8 @@ class Module extends Parent {
             fromOwner: from.avatarName,
             toName: to.name,
             toOwner: to.avatarName,
-            toRel: to.relationship ? REL_LABELS[to.relationship] : (m.hostile ? 'Hostile' : 'Foreign'),
-            missionLabel: m.returning ? `Returning (${m.missionLabel})` : m.missionLabel,
+            toRel: to.relationship ? relLabel(to.relationship) : (m.hostile ? t('mil.rel_hostile') : t('mil.rel_foreign')),
+            missionLabel: m.returning ? t('mil.returning_mission', { MISSION: mission }) : mission,
             missionText: m.missionText,
             branch: m.branch,
             returning: m.returning,
@@ -500,6 +512,27 @@ class Module extends Parent {
 
     // Walks each image down its fallback list; the game answers unknown paths with a tiny placeholder, treat that as a miss.
     bindUnitImages() {
+        // Game-class icons (e.g. the Spartan): scale the game's sprite into the 36 px cell. If the game's
+        // stylesheet has no such class on this page, show the image fallback instead and remember that.
+        this.$el.find('.ie-mil-unit-game').each((i, cell) => {
+            const icon = cell.firstElementChild;
+            const style = icon && window.getComputedStyle(icon);
+            const w = icon ? icon.offsetWidth : 0;
+            const h = icon ? icon.offsetHeight : 0;
+            if (!style || style.backgroundImage === 'none' || !w || !h) {
+                imageState[`${cell.getAttribute('data-type')}:noGameClass`] = true;
+                cell.classList.add('ie-mil-unit-game-missing');
+                const img = cell.nextElementSibling;
+                if (img && img.tagName === 'IMG' && img.getAttribute('data-src')) {
+                    img.src = img.getAttribute('data-src');
+                    img.style.display = '';
+                }
+                return;
+            }
+
+            icon.style.transform = `scale(${Math.min(36 / w, 36 / h)})`;
+        });
+
         const fail = (img) => {
             const rest = (img.getAttribute('data-fallback') || '').split('|').filter(Boolean);
             const type = img.getAttribute('data-type');
@@ -519,7 +552,7 @@ class Module extends Parent {
             }
         };
 
-        this.$el.find('img.ie-mil-unit-img').each((i, img) => {
+        this.$el.find('img.ie-mil-unit-img[src]').each((i, img) => {
             img.addEventListener('error', () => fail(img));
             img.addEventListener('load', () => check(img));
             if (img.complete) {

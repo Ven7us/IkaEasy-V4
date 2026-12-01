@@ -25,8 +25,9 @@ class Sandbox extends Event {
         let extUrl = chrome.runtime.getURL('');
         extUrl = extUrl.endsWith('/') ? extUrl.slice(0,-1) : extUrl;
 
+        // the real language is sent by js/langs.js once decided (the server domain is wrong on localhost)
         this.send('set_params', {
-            lang: getServerDomain(),
+            lang: window.currentLanguage || 'en',
             serverWorld: getServerWorld(),
             extUrl: extUrl
         });

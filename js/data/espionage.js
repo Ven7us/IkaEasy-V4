@@ -117,7 +117,7 @@ export async function loadHideout(city, force = false, pace) {
         const resp = await gameRequest({ view: 'safehouse', activeTab: 'tabSafehouse', cityId: city.id, position: city.position, currentCityId: city.id }, pace);
         const cv = resp.commands.changeView;
         if (!Array.isArray(cv) || typeof cv[1] !== 'string') {
-            throw new Error('No Spy hideout content in response');
+            throw new Error(LANGUAGE.getLocalizedString('spy.err_no_content'));
         }
         storeHideout(city.id, parseSafehouse(cv[1]));
     } catch (e) {

@@ -1,50 +1,16 @@
-import allLangs from '../../lang/all.js';
-import assignedLng from '../assignedLangs.js';
+import { normalizeLang, buildLanguage } from '../helper/langPack.js';
+
+// The content script decides the language (js/langs.js) and sends its pack code here via set_params.
+let current = null;
 
 export default function setLang(lang) {
-    const _lang = assignedLng[lang] || 'en';
-    window.LANGUAGE = allLangs.en;
-    window.currentLanguage = 'en';
-
-    if (_lang !== 'en') {
-        let newLangList = allLangs[_lang];
-        if (newLangList) {
-            window.LANGUAGE = $.extend(true, LANGUAGE, newLangList);
-            window.currentLanguage = _lang;
-        }
+    const code = normalizeLang(lang) || 'en';
+    if (code === current) {
+        return;
     }
 
-    moment.locale(_lang);
-    _modifyLANGUAGES();
+    current = code;
+    window.LANGUAGE = buildLanguage(code);
+    window.currentLanguage = code;
+    moment.locale(code === 'gr' ? 'el' : code);
 }
-
-function _modifyLANGUAGES () {
-    if (typeof LANGUAGE.getLocalizedString !== 'function') {
-        LANGUAGE.getLocalizedString = function(key, params) {
-            let str = LANGUAGE[key];
-            if ((typeof str !== 'string') || (!str)) {
-                return key;
-            }
-
-            return _LanguageUtils.applyVariables(str, params);
-        };
-    }
-}
-
-const _LanguageUtils = (function() {
-    function getValue(obj, key, p, defValue) {
-        let res = obj && obj[key];
-        if (typeof res === 'function') {
-            res = res.call(obj, p);
-        }
-        return (res == null) ? (defValue || null) : res;
-    }
-
-    return {
-        applyVariables: function (str, params) {
-            return str.replace(/\%(~?)(\w+)(?::(\w+))?\%/g, function(s, glob, key, p) {
-                return getValue(params, key, p, s);
-            });
-        }
-    };
-})();

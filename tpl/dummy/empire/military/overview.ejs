@@ -5,42 +5,42 @@
 %>
 
 <% if (data.failed) { %>
-    <div class="ie-mil-error">Could not load <%= data.failed %> location(s) — see the rows marked in red below.</div>
+    <div class="ie-mil-error"><%= lget('mil.err_locations', {COUNT: data.failed}) %></div>
 <% } %>
 <% if (data.movementsInfo.status === 'error') { %>
-    <div class="ie-mil-error">Could not load troop movements: <%- data.movementsInfo.error %>. Units in transit are not shown.</div>
+    <div class="ie-mil-error"><%= lget('mil.err_transit', {ERROR: _.escape(data.movementsInfo.error)}) %></div>
 <% } %>
 
 <table class="table01 dotted ie-mil-totals">
     <thead>
         <tr>
-            <th class="left">Empire totals</th>
-            <% if (showLand) { %><th class="left">Land</th><% } %>
-            <% if (showNavy) { %><th class="left">Navy</th><% } %>
+            <th class="left"><%= lget('mil.empire_totals') %></th>
+            <% if (showLand) { %><th class="left"><%= lget('mil.land') %></th><% } %>
+            <% if (showNavy) { %><th class="left"><%= lget('mil.navy') %></th><% } %>
         </tr>
     </thead>
     <tbody>
         <tr>
-            <td class="left ie-mil-totals-label"><b>Stationed</b><div class="ie-mil-muted"><%= num(t.stationed.landTotal, 0, false) %> land / <%= num(t.stationed.navyTotal, 0, false) %> ships</div></td>
+            <td class="left ie-mil-totals-label"><b><%= lget('mil.stationed') %></b><div class="ie-mil-muted"><%= lget('mil.land_ships', {LAND: num(t.stationed.landTotal, 0, false), SHIPS: num(t.stationed.navyTotal, 0, false)}) %></div></td>
             <% if (showLand) { %><td class="left"><%= include('dummy/empire/military/units.ejs', {units: t.stationed.land}) %></td><% } %>
             <% if (showNavy) { %><td class="left"><%= include('dummy/empire/military/units.ejs', {units: t.stationed.navy}) %></td><% } %>
         </tr>
         <tr>
-            <td class="left ie-mil-totals-label"><b>Moving / away</b><div class="ie-mil-muted">not counted above</div>
-                <% if (data.transitState.updating) { %><div><span class="ie-mil-badge ie-mil-badge-updating">updating…</span></div>
-                <% } else if (data.transitState.stale) { %><div><span class="ie-mil-badge ie-mil-badge-stale" title="Movements as of <%= data.transitState.ago %>">stale · <%= data.transitState.ago %></span></div><% } %>
+            <td class="left ie-mil-totals-label"><b><%= lget('mil.moving_away') %></b><div class="ie-mil-muted"><%= lget('mil.not_counted') %></div>
+                <% if (data.transitState.updating) { %><div><span class="ie-mil-badge ie-mil-badge-updating"><%= lget('mil.updating') %></span></div>
+                <% } else if (data.transitState.stale) { %><div><span class="ie-mil-badge ie-mil-badge-stale" title="<%- lget('mil.movements_as_of', {AGO: data.transitState.ago}) %>"><%= lget('mil.stale_ago', {AGO: data.transitState.ago}) %></span></div><% } %>
             </td>
             <% if (!data.transitKnown) { %>
-                <td class="left ie-mil-muted" colspan="2">Unknown (movements not loaded)</td>
+                <td class="left ie-mil-muted" colspan="2"><%= lget('mil.transit_unknown') %></td>
             <% } else { %>
                 <% if (showLand) { %><td class="left"><%= include('dummy/empire/military/units.ejs', {units: t.transit.land}) %></td><% } %>
                 <% if (showNavy) { %><td class="left"><%= include('dummy/empire/military/units.ejs', {units: t.transit.navy}) %></td><% } %>
             <% } %>
         </tr>
         <tr>
-            <td class="left ie-mil-totals-label"><b>In production</b><div class="ie-mil-muted">not counted above</div></td>
+            <td class="left ie-mil-totals-label"><b><%= lget('mil.in_production') %></b><div class="ie-mil-muted"><%= lget('mil.not_counted') %></div></td>
             <% if (!data.productionKnown) { %>
-                <td class="left ie-mil-muted" colspan="2">Open the Production tab to load</td>
+                <td class="left ie-mil-muted" colspan="2"><%= lget('mil.open_production_tab') %></td>
             <% } else { %>
                 <% if (showLand) { %><td class="left"><%= include('dummy/empire/military/units.ejs', {units: t.production.land}) %></td><% } %>
                 <% if (showNavy) { %><td class="left"><%= include('dummy/empire/military/units.ejs', {units: t.production.navy}) %></td><% } %>
@@ -51,53 +51,53 @@
 
 <div class="ie-mil-locations">
     <% if (!data.locations.length) { %>
-        <div class="ie-mil-empty">No locations match this filter.</div>
+        <div class="ie-mil-empty"><%= lget('mil.no_locations') %></div>
     <% } %>
 
     <% _.each(data.locations, function(loc) { %>
         <div class="ie-mil-card ie-mil-rel-<%= loc.relationship %> <%= loc.collapsed ? 'ie-mil-collapsed' : '' %> <%= loc.status === 'error' ? 'ie-mil-card-error' : '' %> <%= loc.isCurrent ? 'ie-mil-current' : '' %>" data-loc="<%= loc.id %>">
             <div class="ie-mil-card-head">
-                <span class="ie-mil-toggle" title="Collapse / expand"><%= loc.collapsed ? '▸' : '▾' %></span>
+                <span class="ie-mil-toggle" title="<%- lget('mil.collapse_expand') %>"><%= loc.collapsed ? '▸' : '▾' %></span>
                 <a href="#" class="ie-mil-goto ie-mil-city-name" data-city="<%= loc.id %>"><%- loc.name %></a>
                 <span class="ie-mil-coords"><%- loc.coords %></span>
                 <span class="ie-mil-badge ie-mil-badge-<%= loc.relationship %>"><%= loc.relLabel %></span>
-                <% if (loc.incoming) { %><span class="ie-mil-badge ie-mil-badge-hostile">⚠ <%= loc.incoming %> incoming</span><% } %>
-                <% if (loc.activity && loc.activity > loc.incoming) { %><span class="ie-mil-badge"><%= loc.activity - loc.incoming %> movement(s)</span><% } %>
+                <% if (loc.incoming) { %><span class="ie-mil-badge ie-mil-badge-hostile"><%= lget('mil.incoming', {COUNT: loc.incoming}) %></span><% } %>
+                <% if (loc.activity && loc.activity > loc.incoming) { %><span class="ie-mil-badge"><%= lget('mil.n_movements', {COUNT: loc.activity - loc.incoming}) %></span><% } %>
 
                 <% if (loc.updating) { %>
-                    <span class="ie-mil-badge ie-mil-badge-updating" title="Showing data from <%= loc.ago %> while it is re-read">updating…</span>
+                    <span class="ie-mil-badge ie-mil-badge-updating" title="<%- lget('mil.updating_hint', {AGO: loc.ago}) %>"><%= lget('mil.updating') %></span>
                 <% } else if (loc.stale && loc.hasData && loc.status !== 'error') { %>
-                    <span class="ie-mil-badge ie-mil-badge-stale" title="Older than the refresh interval">stale · <%= loc.ago %></span>
+                    <span class="ie-mil-badge ie-mil-badge-stale" title="<%- lget('mil.stale_hint') %>"><%= lget('mil.stale_ago', {AGO: loc.ago}) %></span>
                 <% } %>
 
                 <span class="ie-mil-card-sum">
                     <% if (loc.status === 'loading' && !loc.hasData) { %>
                         <img src="<%= url('/images/loading.gif') %>" class="ie-mil-spinner" />
                     <% } else if (loc.status === 'pending') { %>
-                        <span class="ie-mil-muted">waiting…</span>
+                        <span class="ie-mil-muted"><%= lget('mil.waiting') %></span>
                     <% } else if (loc.hasData) { %>
-                        <% if (showLand) { %><span class="ie-mil-sum-land"><%= num(loc.landTotal, 0, false) %> land</span><% } %>
-                        <% if (showNavy) { %><span class="ie-mil-sum-navy"><%= num(loc.navyTotal, 0, false) %> ships</span><% } %>
+                        <% if (showLand) { %><span class="ie-mil-sum-land"><%= lget('mil.n_land', {COUNT: num(loc.landTotal, 0, false)}) %></span><% } %>
+                        <% if (showNavy) { %><span class="ie-mil-sum-navy"><%= lget('mil.n_ships', {COUNT: num(loc.navyTotal, 0, false)}) %></span><% } %>
                     <% } %>
                 </span>
             </div>
 
             <% if (loc.status === 'error') { %>
-                <div class="ie-mil-error">Could not load troops for <%- loc.name %>: <%- loc.error %> <a href="#" class="ie-mil-retry-city" data-city="<%= loc.id %>">Retry</a></div>
+                <div class="ie-mil-error"><%= lget('mil.err_city', {NAME: _.escape(loc.name), ERROR: _.escape(loc.error)}) %> <a href="#" class="ie-mil-retry-city" data-city="<%= loc.id %>"><%= lget('mil.retry') %></a></div>
             <% } %>
 
             <% if (!loc.collapsed && loc.hasData) { %>
                 <div class="ie-mil-card-body">
                     <% if (showLand) { %>
                         <div class="ie-mil-branch">
-                            <div class="ie-mil-branch-title">Land</div>
-                            <%= include('dummy/empire/military/units.ejs', {units: loc.land, empty: 'No land units'}) %>
+                            <div class="ie-mil-branch-title"><%= lget('mil.land') %></div>
+                            <%= include('dummy/empire/military/units.ejs', {units: loc.land, empty: lget('mil.no_land_units')}) %>
                         </div>
                     <% } %>
                     <% if (showNavy) { %>
                         <div class="ie-mil-branch">
-                            <div class="ie-mil-branch-title">Navy</div>
-                            <%= include('dummy/empire/military/units.ejs', {units: loc.navy, empty: 'No ships'}) %>
+                            <div class="ie-mil-branch-title"><%= lget('mil.navy') %></div>
+                            <%= include('dummy/empire/military/units.ejs', {units: loc.navy, empty: lget('mil.no_ships')}) %>
                         </div>
                     <% } %>
                 </div>

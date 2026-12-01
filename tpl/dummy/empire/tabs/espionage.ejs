@@ -1,76 +1,76 @@
 <div class="ie-mil ie-spy">
     <div class="ie-mil-toolbar">
         <div class="ie-mil-filters">
-            <b>Spies</b>
-            <span class="ie-mil-muted">&nbsp;Read from each city's Spy hideout. Send or recall spies in the game's own window.</span>
+            <b><%= lget('spy.title') %></b>
+            <span class="ie-mil-muted">&nbsp;<%= lget('spy.subtitle') %></span>
         </div>
         <div class="ie-mil-status">
             <% if (data.loading) { %>
-                <span class="ie-mil-loading"><img src="<%= url('/images/loading.gif') %>" /> Loading spy data...</span>
+                <span class="ie-mil-loading"><img src="<%= url('/images/loading.gif') %>" /> <%= lget('spy.loading') %></span>
             <% } else if (data.updating) { %>
-                <span class="ie-mil-loading ie-mil-updating"><img src="<%= url('/images/loading.gif') %>" /> Updating in background...</span>
+                <span class="ie-mil-loading ie-mil-updating"><img src="<%= url('/images/loading.gif') %>" /> <%= lget('mil.updating_bg') %></span>
             <% } %>
-            <span class="ie-mil-updated <%= data.stale ? 'ie-mil-stale' : '' %>" title="Oldest data shown on this tab. Stale = older than the refresh interval.">Last updated: <b><%= data.lastUpdated || '—' %></b><% if (data.stale) { %> <span class="ie-mil-badge ie-mil-badge-stale">stale</span><% } %></span>
-            <a href="#" class="button ie-mil-refresh ie-spy-refresh <%= data.loading ? 'ie-mil-disabled' : '' %>">Refresh</a>
+            <span class="ie-mil-updated <%= data.stale ? 'ie-mil-stale' : '' %>" title="<%- lget('mil.last_updated_hint') %>"><%= lget('mil.last_updated') %> <b><%= data.lastUpdated || '—' %></b><% if (data.stale) { %> <span class="ie-mil-badge ie-mil-badge-stale"><%= lget('mil.stale') %></span><% } %></span>
+            <a href="#" class="button ie-mil-refresh ie-spy-refresh <%= data.loading ? 'ie-mil-disabled' : '' %>"><%= lget('mil.refresh') %></a>
         </div>
     </div>
 
     <div class="ie-mil-body">
         <div class="ie-mil-stats">
-            <div><b><%= num(data.totals.max, 0, false) %></b><span>Spies possible</span></div>
-            <div><b><%= num(data.totals.defending, 0, false) %></b><span>Defending at home</span></div>
-            <div><b><%= num(data.totals.onMission, 0, false) %></b><span>On a mission</span></div>
-            <div><b><%= num(data.totals.training, 0, false) %></b><span>In training</span></div>
+            <div><b><%= num(data.totals.max, 0, false) %></b><span><%= lget('spy.possible') %></span></div>
+            <div><b><%= num(data.totals.defending, 0, false) %></b><span><%= lget('spy.defending') %></span></div>
+            <div><b><%= num(data.totals.onMission, 0, false) %></b><span><%= lget('spy.on_mission') %></span></div>
+            <div><b><%= num(data.totals.training, 0, false) %></b><span><%= lget('spy.in_training') %></span></div>
         </div>
 
-        <div class="ie-mil-section-title">Hideouts</div>
+        <div class="ie-mil-section-title"><%= lget('spy.hideouts') %></div>
         <table class="table01 ie-mil-table">
             <tr>
-                <th>City</th>
-                <th class="center">Hideout</th>
-                <th class="center">Possible</th>
-                <th class="center">Defending</th>
-                <th class="center">On mission</th>
-                <th class="center">In training</th>
+                <th><%= lget('mil.col_city') %></th>
+                <th class="center"><%= lget('spy.col_hideout') %></th>
+                <th class="center"><%= lget('spy.col_possible') %></th>
+                <th class="center"><%= lget('spy.col_defending') %></th>
+                <th class="center"><%= lget('spy.col_on_mission') %></th>
+                <th class="center"><%= lget('spy.col_in_training') %></th>
                 <th></th>
             </tr>
             <% _.each(data.cities, function(c) { var h = c.hideout; %>
                 <tr class="<%= c.id === data.selectedCityId ? 'ie-mil-row-current' : '' %>">
                     <td><span class="ie-mil-coords"><%- c.coords %></span> <b><%- c.name %></b>
-                        <% if (c.updating) { %><span class="ie-mil-badge ie-mil-badge-updating">updating…</span>
-                        <% } else if (c.stale) { %><span class="ie-mil-badge ie-mil-badge-stale" title="Older than the refresh interval">stale · <%= c.ago %></span><% } %>
+                        <% if (c.updating) { %><span class="ie-mil-badge ie-mil-badge-updating"><%= lget('mil.updating') %></span>
+                        <% } else if (c.stale) { %><span class="ie-mil-badge ie-mil-badge-stale" title="<%- lget('mil.stale_hint') %>"><%= lget('mil.stale_ago', {AGO: c.ago}) %></span><% } %>
                     </td>
                     <% if (c.position === null) { %>
                         <td colspan="6" class="ie-mil-muted">
-                            <%= c.known ? 'No Spy hideout' : 'Buildings not known yet: open this city once' %>
+                            <%= lget(c.known ? 'spy.no_hideout' : 'spy.buildings_unknown') %>
                         </td>
                     <% } else if (!h || (h.status === 'loading' && !c.updating)) { %>
-                        <td colspan="6" class="ie-mil-muted">Loading...</td>
+                        <td colspan="6" class="ie-mil-muted"><%= lget('spy.loading_short') %></td>
                     <% } else if (h.status === 'error' && h.level === undefined) { %>
                         <td colspan="6"><span class="ie-mil-warn"><%- h.error %></span></td>
                     <% } else { %>
-                        <td class="center"><%= h.level !== null ? 'Level ' + h.level : '—' %></td>
+                        <td class="center"><%= h.level !== null ? lget('spy.level', {LEVEL: h.level}) : '—' %></td>
                         <td class="center"><%= h.max !== null ? h.max : '—' %></td>
                         <td class="center"><%= h.defending !== null ? h.defending : '—' %></td>
                         <td class="center"><%= h.onMission !== null ? h.onMission : '—' %></td>
                         <td class="center"><%= h.training !== null ? h.training : '—' %></td>
-                        <td class="center"><a href="#" class="ie-spy-open" data-city="<%= c.id %>" data-position="<%= c.position %>">Open</a></td>
+                        <td class="center"><a href="#" class="ie-spy-open" data-city="<%= c.id %>" data-position="<%= c.position %>"><%= lget('spy.open') %></a></td>
                     <% } %>
                 </tr>
             <% }) %>
         </table>
 
-        <div class="ie-mil-section-title ie-mil-section-hostile">Spies on mission</div>
+        <div class="ie-mil-section-title ie-mil-section-hostile"><%= lget('spy.missions') %></div>
         <% if (!data.missions.length) { %>
-            <div class="ie-mil-empty"><%= data.loading ? 'Loading...' : 'No spies abroad.' %></div>
+            <div class="ie-mil-empty"><%= lget(data.loading ? 'spy.loading_short' : 'spy.no_spies_abroad') %></div>
         <% } else { %>
             <table class="table01 ie-mil-table">
                 <tr>
-                    <th>Target city</th>
-                    <th>Player</th>
-                    <th class="center">Spies</th>
-                    <th>Status</th>
-                    <th>From</th>
+                    <th><%= lget('spy.col_target') %></th>
+                    <th><%= lget('spy.col_player') %></th>
+                    <th class="center"><%= lget('spy.col_spies') %></th>
+                    <th><%= lget('spy.col_status') %></th>
+                    <th><%= lget('spy.col_from') %></th>
                 </tr>
                 <% _.each(data.missions, function(m) { %>
                     <tr>

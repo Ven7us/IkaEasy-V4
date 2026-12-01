@@ -1,15 +1,18 @@
 <% if (!data.units || !data.units.length) { %>
-    <span class="ie-mil-muted"><%= data.empty || 'None' %></span>
+    <span class="ie-mil-muted"><%= data.empty || lget('mil.none') %></span>
 <% } else { %>
     <ul class="ie-mil-units">
         <% _.each(data.units, function(u) { %>
             <li class="<%= u.type.indexOf('ship_') === 0 ? 'ie-mil-unit-navy' : 'ie-mil-unit-land' %>" title="<%- u.name %>">
-                <% if (u.sprite) { %>
+                <% if (u.gameClass) { %>
+                    <%/* the game's own icon class (e.g. "army s319" = Spartan); the image is only a fallback */%>
+                    <div class="ie-mil-unit-game" data-type="<%- u.type %>"><div class="<%- u.gameClass %>"></div></div><img class="ie-mil-unit-img" style="display: none" data-src="<%- u.img %>" data-fallback="<%- u.imgFallback %>" data-type="<%- u.type %>" alt="" />
+                <% } else if (u.sprite) { %>
                     <span class="ie-mil-unit-sprite ie-mil-sprite-<%= u.sprite %>" style="background-position: -<%= u.spriteX %>px 0"></span>
                 <% } else { %>
                     <img class="ie-mil-unit-img" src="<%- u.img %>" data-fallback="<%- u.imgFallback %>" data-type="<%- u.type %>" alt="" />
                 <% } %>
-                <span class="ie-mil-unit-text"><b><%= num(u.count, 0, false) %></b> <%= u.name %></span>
+                <span class="ie-mil-unit-text"><b><%= num(u.count, 0, false) %></b> <%- u.name %></span>
             </li>
         <% }) %>
     </ul>

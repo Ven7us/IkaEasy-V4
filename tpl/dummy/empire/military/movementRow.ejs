@@ -11,17 +11,17 @@
     <td class="left">
         <b><%- m.missionLabel %></b>
         <% if (m.missionText && m.missionText !== m.missionLabel) { %><div class="ie-mil-muted"><%- m.missionText %></div><% } %>
-        <% if (m.engaged) { %><span class="ie-mil-badge ie-mil-badge-hostile">engaged</span><% } %>
+        <% if (m.engaged) { %><span class="ie-mil-badge ie-mil-badge-hostile"><%= lget('mil.engaged') %></span><% } %>
     </td>
-    <td class="center"><span class="ie-mil-badge ie-mil-branch-<%= m.branch %>"><%= m.branch === 'navy' ? 'Navy' : (m.branch === 'mixed' ? 'Land + Navy' : 'Land') %></span></td>
-    <td class="center"><%= m.toRel %></td>
-    <td class="center"><%= m.returning ? 'Yes' : 'No' %></td>
-    <td class="center"><%= m.departure || '<span class="ie-mil-muted">unknown</span>' %></td>
+    <td class="center"><span class="ie-mil-badge ie-mil-branch-<%= m.branch %>"><%= lget(m.branch === 'navy' ? 'mil.navy' : (m.branch === 'mixed' ? 'mil.land_navy' : 'mil.land')) %></span></td>
+    <td class="center"><%- m.toRel %></td>
+    <td class="center"><%= lget(m.returning ? 'mil.yes' : 'mil.no') %></td>
+    <td class="center"><%= m.departure || ('<span class="ie-mil-muted">' + lget('mil.unknown') + '</span>') %></td>
     <td class="center"><%= m.eta %></td>
-    <td class="center"><% if (m.arrival) { %><span data-end="<%= m.arrival %>"></span><% } else { %><span class="ie-mil-muted">unknown</span><% } %></td>
+    <td class="center"><% if (m.arrival) { %><span data-end="<%= m.arrival %>"></span><% } else { %><span class="ie-mil-muted"><%= lget('mil.unknown') %></span><% } %></td>
     <td class="left">
         <b><%= num(m.unitCount, 0, false) %></b>
-        <%= include('dummy/empire/military/units.ejs', {units: m.units, empty: 'composition not reported'}) %>
-        <% if (m.transports) { %><div class="ie-mil-muted"><%= num(m.transports, 0, false) %> cargo ships</div><% } %>
+        <%= include('dummy/empire/military/units.ejs', {units: m.units, empty: lget('mil.composition_unknown')}) %>
+        <% if (m.transports) { %><div class="ie-mil-muted"><%= lget('mil.n_cargo_ships', {COUNT: num(m.transports, 0, false)}) %></div><% } %>
     </td>
 </tr>

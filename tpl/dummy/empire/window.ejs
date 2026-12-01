@@ -5,10 +5,10 @@
     <li data-tab="espionage" class="tab"><b><%= LANGUAGE.getLocalizedString('empire.tab_espionage') %></b></li>
 </ul>
 <div class="ie-empire-bgbar">
-    <label title="While this tab is visible, data older than the interval is re-read one request at a time with short pauses. Paused while the tab is hidden.">
-        <input type="checkbox" class="ie-bg-refresh-toggle" <%= data.bgEnabled ? 'checked="checked"' : '' %> /> Background refresh
+    <label title="<%- lget('empire.bg_refresh_hint') %>">
+        <input type="checkbox" class="ie-bg-refresh-toggle" <%= data.bgEnabled ? 'checked="checked"' : '' %> /> <%= lget('empire.bg_refresh') %>
     </label>
-    every <input type="number" min="2" max="120" step="1" class="ie-bg-refresh-interval" value="<%= data.bgInterval %>" /> min
+    <%= lget('empire.bg_every') %> <input type="number" min="2" max="120" step="1" class="ie-bg-refresh-interval" value="<%= data.bgInterval %>" /> <%= lget('empire.bg_min') %>
     <span class="ie-bg-refresh-state ie-mil-muted"></span>
 </div>
 <div id="tabReport">

@@ -242,7 +242,7 @@ class Dummy extends Parent {
 
         $li.click(() => {
             if (!place.known) {
-                execute_js('BubbleTips.bindBubbleTip(1, 11, "IkaEasy does not know this world yet. Open this account once on the normal Gameforge site with IkaEasy on, then the map opens on the right world here too.");');
+                execute_js(`BubbleTips.bindBubbleTip(1, 11, ${JSON.stringify(LANGUAGE.getLocalizedString('map.world_unknown'))});`);
                 window.open(MAP_URL, '_blank');
                 return;
             }

@@ -1,6 +1,7 @@
 import Parent from './dummy.js';
 import { Military } from '../../const.js';
 import { getInt } from '../../utils.js';
+import { readUnitTables, LAND_UNITS, NAVY_UNITS } from '../../data/militaryOverview.js';
 
 class Page extends Parent {
 
@@ -8,7 +9,24 @@ class Page extends Parent {
         this.updateUnitCount();
     }
 
+    // Units are recognised by their game class ("army s319" = Spartan), so every column is counted.
     updateUnitCount() {
+        let units;
+        try {
+            units = readUnitTables(document.getElementById('cityMilitary') || document);
+        } catch (e) {
+            this.updateUnitCountByColumn();
+            return;
+        }
+
+        const military = this._city.military;
+        [...LAND_UNITS, ...NAVY_UNITS].forEach((type) => {
+            military.setCount(type, units.land[type] || units.navy[type] || 0);
+        });
+    }
+
+    // Old fixed column order, used only if the unit classes cannot be read.
+    updateUnitCountByColumn() {
         let military = this._city.military;
         function update(type, $unit) {
             military.setCount(type, getInt($unit.text()));

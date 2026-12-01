@@ -10,6 +10,30 @@
 
     <div class="ikaeasy-option-hint"><%- LANGUAGE.getLocalizedString('option._accept_hint') %></div>
 
+    <div class="contentBox01h">
+        <h3 class="header"><%- lget('option._language') %></h3>
+        <div class="content">
+            <table class="options table01 ikaeasy-table">
+                <tbody>
+                    <tr data-option="language">
+                        <td class="ikaeasy_option_label"><%= lget('option.language') %></td>
+                        <td class="left">
+                            <select class="ikaeasy-language-select">
+                                <option value="auto" <%= data.language.choice === 'auto' ? 'selected="selected"' : '' %>><%- data.language.autoLabel %></option>
+                                <% _.each(data.language.list, function(l) { %>
+                                    <option value="<%= l.code %>" <%= data.language.choice === l.code ? 'selected="selected"' : '' %>><%- l.name %></option>
+                                <% }) %>
+                            </select>
+                            <div class="ikaeasy_option_hint"><%- data.language.hint %></div>
+                            <div class="ikaeasy_option_hint ikaeasy-language-saved" style="display: none; font-weight: bold;"><%- lget('option.language_reload') %></div>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+        <div class="footer"></div>
+    </div>
+
     <% _.each(data.list, function(list, tabName) { %>
         <div class="contentBox01h">
             <h3 class="header"><%- LANGUAGE.getLocalizedString(tabName) %></h3>

@@ -1,31 +1,31 @@
 <% if (data.movementsError) { %>
-    <div class="ie-mil-error">Could not load movements: <%- data.movementsError %> <a href="#" class="ie-mil-refresh">Retry</a></div>
+    <div class="ie-mil-error"><%= lget('mil.err_movements', {ERROR: _.escape(data.movementsError)}) %> <a href="#" class="ie-mil-refresh"><%= lget('mil.retry') %></a></div>
 <% } %>
 <% if (data.combatsError) { %>
-    <div class="ie-mil-error">Could not load combat reports: <%- data.combatsError %> <a href="#" class="ie-mil-refresh">Retry</a></div>
+    <div class="ie-mil-error"><%= lget('mil.err_combats', {ERROR: _.escape(data.combatsError)}) %> <a href="#" class="ie-mil-refresh"><%= lget('mil.retry') %></a></div>
 <% } %>
 
 <% if (!data.hasData) { %>
-    <% if (!data.movementsError && !data.combatsError) { %><div class="ie-mil-empty">Loading military data...</div><% } %>
+    <% if (!data.movementsError && !data.combatsError) { %><div class="ie-mil-empty"><%= lget('mil.loading') %></div><% } %>
 <% } else { %>
 
-    <% _.each([['Land battles — engaged armies', data.engagedLand, 'land'], ['Sea battles — engaged fleets', data.engagedSea, 'navy']], function(section) { %>
-        <h4 class="ie-mil-section-title ie-mil-section-<%= section[2] %>"><%= section[0] %> (<%= section[1].length %>)</h4>
+    <% _.each([['mil.sec_land_battles', data.engagedLand, 'land'], ['mil.sec_sea_battles', data.engagedSea, 'navy']], function(section) { %>
+        <h4 class="ie-mil-section-title ie-mil-section-<%= section[2] %>"><%= lget(section[0]) %> (<%= section[1].length %>)</h4>
         <% if (!section[1].length) { %>
-            <div class="ie-mil-empty">No engaged units reported by the military advisor.</div>
+            <div class="ie-mil-empty"><%= lget('mil.no_engaged') %></div>
         <% } else { %>
             <table class="table01 dotted ie-mil-table">
                 <thead>
                     <tr>
-                        <th class="left">Route</th>
-                        <th class="left">Mission</th>
-                        <th>Type</th>
-                        <th>Location</th>
-                        <th>Returning</th>
-                        <th>Departed</th>
-                        <th>Next event</th>
-                        <th>Time left</th>
-                        <th class="left">My units</th>
+                        <th class="left"><%= lget('mil.col_route') %></th>
+                        <th class="left"><%= lget('mil.col_mission') %></th>
+                        <th><%= lget('mil.col_type') %></th>
+                        <th><%= lget('mil.col_location') %></th>
+                        <th><%= lget('mil.col_returning') %></th>
+                        <th><%= lget('mil.col_departed') %></th>
+                        <th><%= lget('mil.col_next_event') %></th>
+                        <th><%= lget('mil.col_time_left') %></th>
+                        <th class="left"><%= lget('mil.col_my_units') %></th>
                     </tr>
                 </thead>
                 <tbody>
@@ -38,18 +38,17 @@
     <% }) %>
 
     <% if (data.reportsRunning.length) { %>
-        <h4 class="ie-mil-section-title ie-mil-section-hostile">Running battles (<%= data.reportsRunning.length %>)</h4>
+        <h4 class="ie-mil-section-title ie-mil-section-hostile"><%= lget('mil.running_battles') %> (<%= data.reportsRunning.length %>)</h4>
         <%= include('dummy/empire/military/reports.ejs', {list: data.reportsRunning}) %>
     <% } %>
 
-    <h4 class="ie-mil-section-title ie-mil-section-land">Latest land battle reports</h4>
+    <h4 class="ie-mil-section-title ie-mil-section-land"><%= lget('mil.latest_land_reports') %></h4>
     <%= include('dummy/empire/military/reports.ejs', {list: data.reportsLand}) %>
 
-    <h4 class="ie-mil-section-title ie-mil-section-navy">Latest sea battle reports</h4>
+    <h4 class="ie-mil-section-title ie-mil-section-navy"><%= lget('mil.latest_sea_reports') %></h4>
     <%= include('dummy/empire/military/reports.ejs', {list: data.reportsSea}) %>
 
     <div class="ie-mil-note ie-mil-muted">
-        Round, opponent and casualty details live in the game's battle view — use <b>Open battle</b>.
-        Land/sea split of reports is inferred from the report title. <a href="#" class="ie-mil-open-advisor">Open Military Advisor</a>
+        <%= lget('mil.battles_note') %> <a href="#" class="ie-mil-open-advisor"><%= lget('mil.open_advisor') %></a>
     </div>
 <% } %>
