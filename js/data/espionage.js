@@ -1,14 +1,15 @@
 /**
  * Espionage overview: reads each own city's Spy hideout window (view=safehouse, read-only GET through the
- * shared request queue) and keeps the result in memory for a few minutes.
+ * shared request queue). Results are persisted per world by data/empireCache.js and also taken from the
+ * game's own Spy hideout window when the player opens it.
  * Labels come from the game page; only numbers and links are parsed, so it works in every language.
  */
 import { getInt } from '../utils.js';
 import { Buildings } from '../const.js';
 import { gameRequest } from './militaryOverview.js';
+import * as EmpireCache from './empireCache.js';
 
-const TTL = 5 * 60 * 1000;
-const cache = {};
+const cache = EmpireCache.bucket('spies', {});
 
 function parseHtml(html) {
     return new DOMParser().parseFromString(`<div id="ie-spy-root">${html}</div>`, 'text/html');
@@ -81,9 +82,30 @@ export function getHideout(cityId) {
     return cache[cityId] || null;
 }
 
-export async function loadHideout(city, force = false) {
+function storeHideout(cityId, parsed) {
+    cache[cityId] = _.assign(parsed, { status: 'ok', at: _.now() });
+    EmpireCache.commit('spies', [cityId], cache[cityId]);
+}
+
+/** The game's own Spy hideout window (passive capture). Other tabs of that window carry no stats and are ignored. */
+export function captureSafehouse(cityId, html) {
+    const own = Front.ikaeasyData.ownCities.some(c => c.cityId === cityId);
+    if (!own || (cache[cityId] && cache[cityId].status === 'loading')) {
+        return false;
+    }
+
+    const parsed = parseSafehouse(html);
+    if (parsed.max === null) {
+        return false;
+    }
+
+    storeHideout(cityId, parsed);
+    return true;
+}
+
+export async function loadHideout(city, force = false, pace) {
     const c = cache[city.id];
-    if (!force && c && (c.status === 'ok') && (_.now() - c.at < TTL)) {
+    if (!force && c && (c.status === 'ok') && !EmpireCache.isStale(c.at)) {
         return c;
     }
     if (city.position === null || city.position === undefined) {
@@ -92,14 +114,15 @@ export async function loadHideout(city, force = false) {
 
     cache[city.id] = _.assign({}, c, { status: 'loading' });
     try {
-        const resp = await gameRequest({ view: 'safehouse', activeTab: 'tabSafehouse', cityId: city.id, position: city.position, currentCityId: city.id });
+        const resp = await gameRequest({ view: 'safehouse', activeTab: 'tabSafehouse', cityId: city.id, position: city.position, currentCityId: city.id }, pace);
         const cv = resp.commands.changeView;
         if (!Array.isArray(cv) || typeof cv[1] !== 'string') {
             throw new Error('No Spy hideout content in response');
         }
-        cache[city.id] = _.assign(parseSafehouse(cv[1]), { status: 'ok', at: _.now() });
+        storeHideout(city.id, parseSafehouse(cv[1]));
     } catch (e) {
-        cache[city.id] = _.assign({}, c, { status: 'error', error: e.message, at: _.now() });
+        // keep the time of the last good read, so old numbers are not shown as fresh
+        cache[city.id] = _.assign({}, c, { status: 'error', error: e.message, at: (c && c.at) || 0 });
     }
     return cache[city.id];
 }

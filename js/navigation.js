@@ -7,6 +7,10 @@ import Manager from './data/Manager.js';
 import { Resources, TradeGoodOrdinals } from './const.js';
 import { execute_js } from './utils.js';
 import { captureView as captureBuildingCosts } from './data/buildingCosts.js';
+import * as EmpireCache from './data/empireCache.js';
+import * as EmpireRefresh from './data/empireRefresh.js';
+import { initPassiveCapture } from './data/passiveCapture.js';
+import { noteGameActivity } from './helper/gameActivity.js';
 import sandbox from './sandbox.js';
 
 class Navigation extends Event {
@@ -50,10 +54,13 @@ class Navigation extends Event {
                     this.emit('form', [event.data.form]);
                 }else if(event.data.cmd === 'ajax'){
                     this.emit('ajax', [event.data.request]);
+                } else if (event.data.cmd === 'ajaxActivity') {
+                    noteGameActivity();
                 }
             }
         }, false);
         this.httpListenerHandler();
+        initPassiveCapture(this);
 
         chrome.runtime.sendMessage({ cmd: 'get-version' }, (version) => {
             this.app_version = version;
@@ -90,6 +97,9 @@ class Navigation extends Event {
 
     async _update(bg, tpl) {
         console.info(`Background: ${this.bg} / ${!!this.page_bg_initialized}, template: ${this.tpl}`);
+
+        // Empire Manager: stored data of this world, then gentle background refresh (both run once per page)
+        EmpireCache.init().then(() => EmpireRefresh.start());
 
         let next = async () => {
             if ((tpl !== this.tpl) || (!this.page_tpl)) {

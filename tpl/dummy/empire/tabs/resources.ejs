@@ -5,6 +5,16 @@
         </div>
     <% } %>
 
+    <div class="ie-empire-syncline">
+        <% if (data.syncing) { %>
+            <span class="ie-mil-loading ie-mil-updating"><img src="<%= url('/images/loading.gif') %>" /> Updating cities...</span>
+        <% } %>
+        <span class="<%= data.staleCount ? 'ie-mil-stale' : '' %>" title="Oldest city data shown. Stale = older than the refresh interval.">
+            Last updated: <b><%= data.lastUpdated || '—' %></b>
+            <% if (data.staleCount) { %><span class="ie-mil-badge ie-mil-badge-stale"><%= data.staleCount %> stale</span><% } %>
+        </span>
+    </div>
+
     <div class="empire-tab-overlay" id="empire-sync-resource">
         <img src="<%= url('/images/loading.gif') %>" />
         <div><%= lget('empire.refreshing') %></div>
@@ -14,7 +24,7 @@
     <table class="table01 dotted empire-resource-table">
         <thead>
         <tr>
-            <th class="center empire_city"><a id="empire_sync" href="#"></a><%- LANGUAGE.getLocalizedString('empire.city') %></th>
+            <th class="center empire_city"><a id="empire_sync" href="#" class="<%= data.syncing ? 'rotate' : '' %>" title="Refresh all cities now"></a><%- LANGUAGE.getLocalizedString('empire.city') %></th>
             <th class="empire_transport"><div></div></th>
             <th class="empire-resources empire-resources-corruption empire-border-right-dotted"><div></div></th>
             <th class="empire-resources empire-resources-population empire-border-right-dotted" colspan="2"><div></div></th>
@@ -38,7 +48,8 @@
                 let popData = city._popData;
                 let resInfo = city._resInfo;
         %>
-            <tr class="empire_city_row <%= (city.id === data.selectedCityId) ? 'current_city' : '' %>"  data-id="<%= city.id %>" >
+            <% let row = data.rows[city.id] || {}; %>
+            <tr class="empire_city_row <%= (city.id === data.selectedCityId) ? 'current_city' : '' %> <%= row.stale ? 'ie-row-stale' : '' %> <%= row.refreshing ? 'ie-row-refreshing' : '' %>"  data-id="<%= city.id %>" >
                 <td class="empire_city ikaeasy_tradegood ikaeasy_tradegood_<%= city.tradegood %>">
                     <span><%- city.coords %> <%- city.name %></span>
                     <% let ap = city._ap || {}; %>
@@ -46,6 +57,11 @@
                         title="Action points: available / total. Available is the last value the game reported for this city; total is derived from the Town Hall level.">
                         <%= ap.available === null || ap.available === undefined ? '?' : ap.available %> / <%= ap.total || '?' %> AP
                     </em>
+                    <% if (row.refreshing) { %>
+                        <em class="ie-row-state ie-row-state-updating">updating…</em>
+                    <% } else if (row.stale) { %>
+                        <em class="ie-row-state ie-row-state-stale" title="City data from <%= row.ago %>">stale · <%= row.ago %></em>
+                    <% } %>
                 </td>
                 <td class="empire_transport">
                     <div>

@@ -45,6 +45,8 @@
                                     <a href="#" class="ie-mil-goto ie-mil-city-name" data-city="<%= q.cityId %>"><%- q.cityName %></a>
                                     <div class="ie-mil-muted"><%- q.coords %> · <%= q.building %></div>
                                     <% if (q.cached) { %><div class="ie-mil-warn" title="<%- q.error || '' %>">cached from last visit</div><% } %>
+                                    <% if (q.updating) { %><div><span class="ie-mil-badge ie-mil-badge-updating">updating…</span></div>
+                                    <% } else if (q.stale && !q.cached) { %><div><span class="ie-mil-badge ie-mil-badge-stale" title="Older than the refresh interval">stale · <%= q.ago %></span></div><% } %>
                                 </td>
                             <% } %>
                             <td class="center"><%= item.current ? 'Current' : ('#' + item.order) %></td>

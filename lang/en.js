@@ -116,6 +116,8 @@ export default {
     "option.hide_friends_bar": "Hide friends bar",
     "option.prevent_accidental_colony_destruction": "Prevent demolition of non-mobile colonies",
     "option.empire": "Empire manager",
+    "option.empire_bg_refresh": "Empire manager: refresh data in the background",
+    "option.empire_bg_refresh_hint": "While this tab is visible, data older than the interval (5 min by default, change it in the Empire manager window) is re-read one request at a time with short pauses. Opening the Empire manager then shows current data at once.",
     "option.empire_resource_autosync": "Automatically updating data",
     "option.empire_resource_autosync_hint": "In the \"Empire manager\" on the \"Resources\" tab the data will be automatically updated every 4 hours",
     "option.building_queue": "The queue of buildings",

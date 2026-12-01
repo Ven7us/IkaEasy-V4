@@ -3,6 +3,7 @@
 import Parent from './dummy.js';
 import { execute_js } from '../../../utils.js';
 import { hideoutCities, getHideout, loadHideout } from '../../../data/espionage.js';
+import * as EmpireCache from '../../../data/empireCache.js';
 
 // Spies tab: read-only overview of every Spy hideout. Sending or recalling spies stays in the game's own window.
 class Module extends Parent {
@@ -12,7 +13,11 @@ class Module extends Parent {
         this.drawUpdateFreq = 30000;
         this.loading = false;
         this.requestDraw = _.throttle(() => this.draw(), 500);
-        this.loadAll(false);
+
+        // stored data first, then only stale hideouts are re-read; captured / background data redraws in place
+        this.cacheEvent = `change.spy${_.uniqueId()}`;
+        EmpireCache.on(this.cacheEvent, () => !this.destroyed && this.requestDraw());
+        EmpireCache.init().then(() => !this.destroyed && this.loadAll(false));
     }
 
     async draw() {
@@ -52,15 +57,23 @@ class Module extends Parent {
         const cities = [];
         const missions = [];
         const totals = { max: 0, defending: 0, onMission: 0, training: 0 };
-        let lastUpdated = 0;
+        let oldest = 0;
+        let updating = false;
 
         hideoutCities().forEach((city) => {
             const h = getHideout(city.id);
-            const row = _.assign({}, city, { hideout: h });
+            const hasData = !!(h && h.at && h.max !== undefined);
+            const row = _.assign({}, city, {
+                hideout: h,
+                updating: !!(h && h.status === 'loading' && hasData),
+                stale: hasData && EmpireCache.isStale(h.at),
+                ago: hasData ? EmpireCache.ago(h.at) : null
+            });
             cities.push(row);
+            updating = updating || row.updating;
 
-            if (h && h.status === 'ok') {
-                lastUpdated = Math.max(lastUpdated, h.at);
+            if (h && (h.status === 'ok' || row.updating)) {
+                oldest = oldest ? Math.min(oldest, h.at) : h.at;
                 ['max', 'defending', 'onMission', 'training'].forEach((k) => {
                     totals[k] += h[k] || 0;
                 });
@@ -75,7 +88,9 @@ class Module extends Parent {
             cities,
             missions: _.sortBy(missions, ['coords', 'cityName']),
             totals,
-            lastUpdated: lastUpdated ? new Date(lastUpdated).toLocaleTimeString() : null,
+            lastUpdated: oldest ? `${new Date(oldest).toLocaleTimeString()} (${EmpireCache.ago(oldest)})` : null,
+            stale: !!oldest && EmpireCache.isStale(oldest),
+            updating: updating && !this.loading,
             selectedCityId: Front.data.cities.selectedCityId
         });
     }
@@ -109,6 +124,7 @@ class Module extends Parent {
 
     onDestroy() {
         this.destroyed = true;
+        EmpireCache.off(this.cacheEvent);
     }
 }
 

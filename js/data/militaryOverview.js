@@ -11,12 +11,16 @@
  *   production  -> view=barracks / view=shipyard per own city
  *   battles     -> movements in an engaged state + view=militaryAdvisorCombatList
  *
+ * Results are kept in data/empireCache.js (persisted per world) and also taken from the game's own
+ * responses when the player opens these views (captureView), so most data is there before the tab is opened.
+ *
  * Enable debug logging with: localStorage.setItem('ikaeasy_military_debug', '1')
  */
 import { CityType, Military, UnitIds, Buildings } from '../const.js';
 import { execute_js, getInt, parseTimeString } from '../utils.js';
+import * as EmpireCache from './empireCache.js';
+import { lastGameActivity } from '../helper/gameActivity.js';
 
-const CACHE_TTL = 5 * 60 * 1000;
 const REQUEST_GAP = 400;
 const REQUEST_TIMEOUT = 20000;
 
@@ -175,6 +179,7 @@ function updateActionRequest(token) {
 
 function doRequest(params) {
     const query = $.param(_.assign({}, params, { ajax: 1, actionRequest: Front.data.actionRequest }));
+    const startedAt = _.now();
     log('request view', params.view, params.cityId ? `city ${params.cityId}` : '');
 
     return new Promise((resolve, reject) => {
@@ -204,8 +209,9 @@ function doRequest(params) {
                     }
                 });
 
+                // If the game sent its own request meanwhile, its token is newer than ours: leave it alone.
                 const global = commands.updateGlobalData;
-                if (global) {
+                if (global && lastGameActivity() < startedAt) {
                     updateActionRequest(global.actionRequest);
                 }
 
@@ -219,11 +225,20 @@ function doRequest(params) {
 }
 
 // Serialised + spaced out so we never burst the server (other tabs may be busy at the same time).
-function request(params) {
+// pace: minimum pause after the previous request in ms, or { gap, gate } for background refresh, where
+// gate() resolves once sending is allowed (tab visible, game quiet). It is checked right before sending.
+function request(params, pace = REQUEST_GAP) {
+    const gap = typeof pace === 'number' ? pace : pace.gap;
+    const gate = (pace && pace.gate) || null;
+
     const run = async () => {
-        const wait = lastRequestAt + REQUEST_GAP - _.now();
+        const wait = lastRequestAt + gap - _.now();
         if (wait > 0) {
             await new Promise(r => setTimeout(r, wait));
+        }
+
+        if (gate) {
+            await gate();
         }
 
         try {
@@ -238,7 +253,7 @@ function request(params) {
     return p;
 }
 
-function findServerTime(commands) {
+export function findServerTime(commands) {
     const candidates = [commands.updateGlobalData, commands.updateGlobalData && commands.updateGlobalData.headerData];
     for (const c of candidates) {
         if (c && toInt(c.time) > 1e9) {
@@ -289,15 +304,15 @@ function parseHtml(html) {
 /* Cache                                                               */
 /* ------------------------------------------------------------------ */
 
-const cache = {
+const cache = EmpireCache.bucket('military', {
     garrison: {},     // cityId -> entry
     production: {},   // cityId -> entry
     movements: null,
     combats: null
-};
+});
 
 function fresh(entry) {
-    return entry && entry.status === 'ok' && (_.now() - entry.at) < CACHE_TTL;
+    return entry && entry.status === 'ok' && !entry.partial && !EmpireCache.isStale(entry.at);
 }
 
 /* ------------------------------------------------------------------ */
@@ -327,10 +342,15 @@ export function getLocations() {
     return list;
 }
 
-function parseCityMilitary(html) {
+// strict: both tabs must be present (used for responses we did not request ourselves)
+function parseCityMilitary(html, strict = false) {
     const doc = parseHtml(html);
     const units = emptyUnits();
     let found = false;
+
+    if (strict && !(doc.querySelector('#tabUnits') && doc.querySelector('#tabShips'))) {
+        throw new Error('Incomplete unit table');
+    }
 
     [['#tabUnits', CITY_MILITARY_LAND_ORDER], ['#tabShips', CITY_MILITARY_NAVY_ORDER]].forEach(([sel, fallbackOrder]) => {
         const tab = doc.querySelector(sel);
@@ -396,7 +416,19 @@ function storeActionPoints(cityId, resp) {
     city.save();
 }
 
-export async function loadGarrison(location, force = false) {
+function storeGarrison(location, units, entry = {}) {
+    // Keep the existing per-city military store in sync for own cities.
+    if (location.relationship === Relationship.OWN) {
+        const mil = Front.ikaeasyData.getCity(location.id).military;
+        mil.units = _.assign({}, units.land, units.navy);
+        Front.ikaeasyData.save();
+    }
+
+    cache.garrison[location.id] = _.assign(entry, { status: 'ok', at: _.now(), units, error: null });
+    EmpireCache.commit('military', ['garrison', location.id], entry);
+}
+
+export async function loadGarrison(location, force = false, pace = REQUEST_GAP) {
     const prev = cache.garrison[location.id];
     if (!force && (fresh(prev) || (prev && prev.status === 'loading'))) {
         return prev;
@@ -415,7 +447,7 @@ export async function loadGarrison(location, force = false) {
             activeTab: 'tabUnits',
             cityId: location.id,
             currentCityId: location.id
-        });
+        }, pace);
 
         const units = parseCityMilitary(changeViewHtml(resp, 'cityMilitary')[1]);
         log(`city ${location.id}: parsed ${sumUnits(units)} units`);
@@ -424,14 +456,7 @@ export async function loadGarrison(location, force = false) {
             storeActionPoints(location.id, resp);
         }
 
-        // Keep the existing per-city military store in sync for own cities.
-        if (location.relationship === Relationship.OWN) {
-            const mil = Front.ikaeasyData.getCity(location.id).military;
-            mil.units = _.assign({}, units.land, units.navy);
-            Front.ikaeasyData.save();
-        }
-
-        _.assign(entry, { status: 'ok', at: _.now(), units, error: null });
+        storeGarrison(location, units, entry);
     } catch (e) {
         log(`city ${location.id}: parser/request failure`, e.message);
         _.assign(entry, { status: 'error', error: e.message });
@@ -563,7 +588,15 @@ function isMilitaryMovement(m) {
     return true;
 }
 
-export async function loadMovements(force = false) {
+function storeMovements(raw, serverNow, fetchedAt, entry = {}) {
+    const list = raw.map(m => normalizeMovement(m, serverNow, fetchedAt)).filter(isMilitaryMovement);
+    log(`movements: ${raw.length} total, ${list.length} military`);
+
+    cache.movements = _.assign(entry, { status: 'ok', at: _.now(), list, error: null });
+    EmpireCache.commit('military', ['movements'], entry);
+}
+
+export async function loadMovements(force = false, pace = REQUEST_GAP) {
     const prev = cache.movements;
     if (!force && (fresh(prev) || (prev && prev.status === 'loading'))) {
         return prev;
@@ -587,7 +620,7 @@ export async function loadMovements(force = false) {
             const resp = await request({
                 view: 'militaryAdvisor',
                 currentCityId: Front.data.cities.selectedCityId
-            });
+            }, pace);
 
             const cv = changeViewHtml(resp, 'militaryAdvisor');
             const params = cv[2] && cv[2].viewScriptParams;
@@ -600,10 +633,7 @@ export async function loadMovements(force = false) {
             fetchedAt = resp.fetchedAt;
         }
 
-        const list = raw.map(m => normalizeMovement(m, serverNow, fetchedAt)).filter(isMilitaryMovement);
-        log(`movements: ${raw.length} total, ${list.length} military`);
-
-        _.assign(entry, { status: 'ok', at: _.now(), list, error: null });
+        storeMovements(raw, serverNow, fetchedAt, entry);
     } catch (e) {
         log('movements failure', e.message);
         _.assign(entry, { status: 'error', error: e.message });
@@ -702,7 +732,68 @@ function cachedTraining(cityId, kind) {
     });
 }
 
-export async function loadProduction(cityId, force = false) {
+function productionTargets(city) {
+    const targets = [];
+    _.each([Buildings.BARRACKS, Buildings.SHIPYARD], (kind) => {
+        _.each((city._data.buildings && city._data.buildings[kind]) || [], b => targets.push({ kind, position: b.position }));
+    });
+
+    return targets;
+}
+
+function sameQueue(a, b) {
+    return a.kind === b.kind && String(a.position) === String(b.position);
+}
+
+// One barracks/shipyard window seen in the game: replace that queue, keep the city's other queues.
+function captureProduction(cityId, kind, position, resp) {
+    if (!cityId || relationshipOf(cityId) !== Relationship.OWN) {
+        return false;
+    }
+
+    const prev = cache.production[cityId];
+    if (prev && prev.status === 'loading') {
+        return false; // a full load is running and will bring the same data
+    }
+
+    const targets = productionTargets(Front.ikaeasyData.getCity(cityId));
+    if (position === undefined || position === null || position === '') {
+        const same = targets.filter(t => t.kind === kind);
+        if (same.length !== 1) {
+            return false;
+        }
+        position = same[0].position;
+    }
+
+    const now = _.now();
+    const seen = { kind, position, items: parseProduction(resp, kind), cached: false, at: now };
+    const known = targets.some(t => sameQueue(t, seen)) ? targets : targets.concat([seen]);
+    const queues = known.map((t) => {
+        if (sameQueue(t, seen)) {
+            return seen;
+        }
+
+        const old = prev && (prev.queues || []).find(q => sameQueue(q, t) && !q.cached);
+        return old ? _.assign({}, old, { at: old.at || prev.at || 0 }) : null;
+    }).filter(Boolean);
+
+    // `at` is the oldest queue; a city with an unknown queue stays "partial" so it is fetched in full later.
+    const entry = cache.production[cityId] = {
+        status: 'ok',
+        at: _.min(queues.map(q => q.at)) || now,
+        queues,
+        hasBarracks: known.some(t => t.kind === Buildings.BARRACKS),
+        hasShipyard: known.some(t => t.kind === Buildings.SHIPYARD),
+        error: null,
+        partial: queues.length < known.length || queues.some(q => !q.at)
+    };
+
+    log(`city ${cityId} ${kind}: captured ${seen.items.length} queued batches from the game`);
+    EmpireCache.commit('military', ['production', cityId], entry);
+    return true;
+}
+
+export async function loadProduction(cityId, force = false, pace = REQUEST_GAP) {
     const prev = cache.production[cityId];
     if (!force && (fresh(prev) || (prev && prev.status === 'loading'))) {
         return prev;
@@ -723,10 +814,7 @@ export async function loadProduction(cityId, force = false) {
 
         const queues = [];
         const errors = [];
-        const targets = [];
-        _.each([Buildings.BARRACKS, Buildings.SHIPYARD], (kind) => {
-            _.each(city._data.buildings[kind] || [], b => targets.push({ kind, position: b.position }));
-        });
+        const targets = productionTargets(city);
 
         for (const t of targets) {
             try {
@@ -735,11 +823,11 @@ export async function loadProduction(cityId, force = false) {
                     cityId,
                     position: t.position,
                     currentCityId: cityId
-                });
+                }, pace);
 
                 const items = parseProduction(resp, t.kind);
                 log(`city ${cityId} ${t.kind}: ${items.length} queued batches`);
-                queues.push({ kind: t.kind, position: t.position, items, cached: false });
+                queues.push({ kind: t.kind, position: t.position, items, cached: false, at: _.now() });
             } catch (e) {
                 log(`city ${cityId} ${t.kind} failure`, e.message);
                 const items = cachedTraining(cityId, t.kind);
@@ -754,8 +842,10 @@ export async function loadProduction(cityId, force = false) {
             queues,
             hasBarracks: targets.some(t => t.kind === Buildings.BARRACKS),
             hasShipyard: targets.some(t => t.kind === Buildings.SHIPYARD),
-            error: errors.length ? errors.join('; ') : null
+            error: errors.length ? errors.join('; ') : null,
+            partial: errors.length > 0
         });
+        EmpireCache.commit('military', ['production', cityId], entry);
     } catch (e) {
         _.assign(entry, { status: 'error', error: e.message });
     }
@@ -783,7 +873,7 @@ function battleKind(text) {
     return 'unknown';
 }
 
-export async function loadCombats(force = false) {
+export async function loadCombats(force = false, pace = REQUEST_GAP) {
     const prev = cache.combats;
     if (!force && (fresh(prev) || (prev && prev.status === 'loading'))) {
         return prev;
@@ -795,41 +885,50 @@ export async function loadCombats(force = false) {
         const resp = await request({
             view: 'militaryAdvisorCombatList',
             currentCityId: Front.data.cities.selectedCityId
-        });
+        }, pace);
 
-        const doc = parseHtml(changeViewHtml(resp, 'militaryAdvisorCombatList')[1]);
-        const list = [];
-        doc.querySelectorAll('#combatList tbody tr').forEach((tr) => {
-            const subject = tr.querySelector('.subject');
-            const onclick = (subject && subject.getAttribute('onclick')) || tr.getAttribute('onclick') || '';
-            const idMatch = onclick.match(/(?:detailedCombatId|combatId)=(\d+)/);
-            if (!idMatch) {
-                return;
-            }
-
-            const dateEl = tr.querySelector('.date');
-            const subjectText = (subject ? subject.textContent : tr.textContent).replace(/\s+/g, ' ').trim();
-            const classes = [tr.getAttribute('class') || '', ...[...tr.querySelectorAll('[class]')].map(e => e.getAttribute('class'))].join(' ');
-
-            list.push({
-                id: parseInt(idMatch[1]),
-                param: onclick.indexOf('detailedCombatId') > -1 ? 'detailedCombatId' : 'combatId',
-                date: dateEl ? dateEl.textContent.replace(/\s+/g, ' ').trim() : '',
-                subject: subjectText,
-                kind: battleKind(`${classes} ${subjectText}`),
-                running: /\b(ongoing|running|active|fighting|inProgress)\b/i.test(classes),
-                unread: /\bunread|new\b/i.test(classes)
-            });
-        });
-
-        log(`combat list: ${list.length} rows`);
-        _.assign(entry, { status: 'ok', at: _.now(), list, error: null });
+        storeCombats(parseCombatList(changeViewHtml(resp, 'militaryAdvisorCombatList')[1]), entry);
     } catch (e) {
         log('combat list failure', e.message);
         _.assign(entry, { status: 'error', error: e.message });
     }
 
     return entry;
+}
+
+function storeCombats(list, entry = {}) {
+    log(`combat list: ${list.length} rows`);
+    cache.combats = _.assign(entry, { status: 'ok', at: _.now(), list, error: null });
+    EmpireCache.commit('military', ['combats'], entry);
+}
+
+function parseCombatList(html) {
+    const doc = parseHtml(html);
+    const list = [];
+    doc.querySelectorAll('#combatList tbody tr').forEach((tr) => {
+        const subject = tr.querySelector('.subject');
+        const onclick = (subject && subject.getAttribute('onclick')) || tr.getAttribute('onclick') || '';
+        const idMatch = onclick.match(/(?:detailedCombatId|combatId)=(\d+)/);
+        if (!idMatch) {
+            return;
+        }
+
+        const dateEl = tr.querySelector('.date');
+        const subjectText = (subject ? subject.textContent : tr.textContent).replace(/\s+/g, ' ').trim();
+        const classes = [tr.getAttribute('class') || '', ...[...tr.querySelectorAll('[class]')].map(e => e.getAttribute('class'))].join(' ');
+
+        list.push({
+            id: parseInt(idMatch[1]),
+            param: onclick.indexOf('detailedCombatId') > -1 ? 'detailedCombatId' : 'combatId',
+            date: dateEl ? dateEl.textContent.replace(/\s+/g, ' ').trim() : '',
+            subject: subjectText,
+            kind: battleKind(`${classes} ${subjectText}`),
+            running: /\b(ongoing|running|active|fighting|inProgress)\b/i.test(classes),
+            unread: /\bunread|new\b/i.test(classes)
+        });
+    });
+
+    return list;
 }
 
 export function getCombats() {
@@ -898,6 +997,61 @@ export function getActionPoints(city) {
     const total = townHall && townHall.level ? 3 + Math.floor(townHall.level / 4) : null;
 
     return { available, total };
+}
+
+/* ------------------------------------------------------------------ */
+/* Passive capture                                                     */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Reuses a view the game itself just loaded (no extra request). `params` are that request's parameters,
+ * with `cityId` already resolved by the caller. Returns true if the response was used.
+ */
+export function captureView(view, params, resp) {
+    const cityId = toInt(params.cityId) || null;
+
+    switch (view) {
+        case 'cityMilitary': {
+            const rel = cityId && relationshipOf(cityId);
+            if (!rel || rel === Relationship.OTHER) {
+                return false;
+            }
+            if (cache.garrison[cityId] && cache.garrison[cityId].status === 'loading') {
+                return false;
+            }
+
+            const units = parseCityMilitary(changeViewHtml(resp, view)[1], true);
+            storeGarrison({ id: cityId, relationship: rel }, units);
+            log(`city ${cityId}: captured ${sumUnits(units)} units from the game`);
+            return true;
+        }
+
+        case Buildings.BARRACKS:
+        case Buildings.SHIPYARD:
+            return captureProduction(cityId, view, params.position, resp);
+
+        case 'militaryAdvisor': {
+            const cv = changeViewHtml(resp, view);
+            const p = cv[2] && cv[2].viewScriptParams;
+            if (!p || !Array.isArray(p.militaryAndFleetMovements) || (cache.movements && cache.movements.status === 'loading')) {
+                return false;
+            }
+
+            storeMovements(p.militaryAndFleetMovements, resp.serverTime, resp.fetchedAt);
+            return true;
+        }
+
+        case 'militaryAdvisorCombatList': {
+            if (cache.combats && cache.combats.status === 'loading') {
+                return false;
+            }
+
+            storeCombats(parseCombatList(changeViewHtml(resp, view)[1]));
+            return true;
+        }
+    }
+
+    return false;
 }
 
 // Shared with other read-only loaders (building costs) so all IkaEasy requests use one spaced-out queue.

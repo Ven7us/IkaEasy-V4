@@ -3,6 +3,7 @@
 import Parent from './dummy.js';
 import { execute_js } from '../../../utils.js';
 import { Buildings } from '../../../const.js';
+import * as EmpireCache from '../../../data/empireCache.js';
 import {
     LAND_UNITS, NAVY_UNITS, UNIT_NAMES, Relationship, emptyUnits, sumUnits,
     getLocations, loadGarrison, getGarrison, loadMovements, getMovements,
@@ -108,7 +109,16 @@ class Module extends Parent {
         this.requestDraw = _.throttle(() => this.draw(), 500);
         this.tick = setInterval(() => this.updateCountdowns(), 1000);
 
-        this.ensureLoaded(ui.subtab);
+        // Stored data is drawn first; only what is missing or stale is then loaded, and the view updates in place.
+        // Data captured from the game or refreshed in the background also lands here.
+        this.cacheEvent = `change.mil${_.uniqueId()}`;
+        EmpireCache.on(this.cacheEvent, () => !this.destroyed && this.requestDraw());
+        EmpireCache.init().then(() => {
+            if (!this.destroyed) {
+                this.requestDraw();
+                this.ensureLoaded(ui.subtab);
+            }
+        });
     }
 
     async draw() {
@@ -204,8 +214,38 @@ class Module extends Parent {
         }
 
         _.assign(data, vm);
-        data.lastUpdated = data.lastUpdatedTs ? formatClock(data.lastUpdatedTs) : null;
+        data.lastUpdated = data.lastUpdatedTs ? `${formatClock(data.lastUpdatedTs)} (${EmpireCache.ago(data.lastUpdatedTs)})` : null;
+        data.stale = !!data.lastUpdatedTs && EmpireCache.isStale(data.lastUpdatedTs);
+        data.updating = !data.loading && this.subtabUpdating(ui.subtab);
         await callback(data);
+    }
+
+    // Something of this sub-tab is being re-read (background refresh or a retry) while cached data is shown.
+    subtabUpdating(subtab) {
+        const loading = e => !!(e && e.status === 'loading');
+        const locations = getLocations();
+
+        switch (subtab) {
+            case 'overview':
+                return loading(getMovements()) || locations.some(l => loading(getGarrison(l.id)));
+            case 'production':
+                return locations.some(l => loading(getProduction(l.id)));
+            case 'movements':
+                return loading(getMovements());
+            case 'battles':
+                return loading(getMovements()) || loading(getCombats());
+        }
+
+        return false;
+    }
+
+    entryState(entry) {
+        const has = !!(entry && entry.at);
+        return {
+            updating: !!(entry && entry.status === 'loading' && has),
+            stale: has && (EmpireCache.isStale(entry.at) || !!entry.partial),
+            ago: has ? EmpireCache.ago(entry.at) : null
+        };
     }
 
     movementsStatus() {
@@ -242,7 +282,8 @@ class Module extends Parent {
         let rows = locations.map((loc) => {
             const g = getGarrison(loc.id);
             const units = (g && g.units) || emptyUnits();
-            if (g && g.status === 'ok') {
+            // cached units being re-read still count (status 'loading' keeps the last good data)
+            if (g && g.units && g.at && (g.status === 'ok' || g.status === 'loading')) {
                 mergeUnits(stationed, units);
                 oldest = oldest === null ? g.at : Math.min(oldest, g.at);
             }
@@ -253,7 +294,7 @@ class Module extends Parent {
             const activity = moves.filter(m => m.origin.cityId === loc.id || m.target.cityId === loc.id);
             const view = unitsView(units);
 
-            return _.assign({}, loc, view, {
+            return _.assign({}, loc, view, this.entryState(g), {
                 relLabel: REL_LABELS[loc.relationship],
                 status: g ? g.status : 'pending',
                 error: g ? g.error : null,
@@ -280,6 +321,7 @@ class Module extends Parent {
                 production: unitsView(production)
             },
             transitKnown: !!(p && p.list),
+            transitState: this.entryState(p),
             productionKnown: locations.some(l => getProduction(l.id)),
             failed,
             lastUpdatedTs: oldest
@@ -300,7 +342,7 @@ class Module extends Parent {
                 return;
             }
 
-            if (p.status === 'ok') {
+            if (p.at && (p.status === 'ok' || p.status === 'loading')) {
                 oldest = oldest === null ? p.at : Math.min(oldest, p.at);
             }
 
@@ -340,7 +382,7 @@ class Module extends Parent {
                     summary.activeBarracks++;
                 }
 
-                (isNavy ? navy : land).push({
+                (isNavy ? navy : land).push(_.assign(this.entryState({ status: p.status, at: q.at || p.at }), {
                     cityId: loc.id,
                     cityName: loc.name,
                     coords: loc.coords,
@@ -348,7 +390,7 @@ class Module extends Parent {
                     cached: q.cached,
                     error: q.error || null,
                     items
-                });
+                }));
             });
         });
 
@@ -585,6 +627,7 @@ class Module extends Parent {
     onDestroy() {
         this.destroyed = true;
         clearInterval(this.tick);
+        EmpireCache.off(this.cacheEvent);
     }
 }
 

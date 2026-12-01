@@ -161,6 +161,13 @@
 
         
         httpListener(){
+            // Lets IkaEasy's background refresh wait while the game itself is talking to the server.
+            const activity = function() {
+                window.postMessage({ type: 'FROM_IKAEASY_V3', cmd: 'ajaxActivity' });
+            };
+            $(document).ajaxSend(activity);
+            $(document).ajaxComplete(activity);
+
             $(document).ajaxSuccess(function(event, request, options) {
                 window.postMessage({
                     type: 'FROM_IKAEASY_V3',
@@ -168,7 +175,9 @@
                     request: {
                         type: options.type,
                         data: request.responseText,
-                        url: options.url
+                        url: options.url,
+                        // form posts (e.g. recruiting) carry cityId / position in the body
+                        body: (typeof options.data === 'string' && options.data.length < 4096) ? options.data : null
                     }
                 });
             });

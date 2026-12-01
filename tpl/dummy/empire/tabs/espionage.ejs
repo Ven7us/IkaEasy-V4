@@ -7,8 +7,10 @@
         <div class="ie-mil-status">
             <% if (data.loading) { %>
                 <span class="ie-mil-loading"><img src="<%= url('/images/loading.gif') %>" /> Loading spy data...</span>
+            <% } else if (data.updating) { %>
+                <span class="ie-mil-loading ie-mil-updating"><img src="<%= url('/images/loading.gif') %>" /> Updating in background...</span>
             <% } %>
-            <span class="ie-mil-updated">Last updated: <b><%= data.lastUpdated || '—' %></b></span>
+            <span class="ie-mil-updated <%= data.stale ? 'ie-mil-stale' : '' %>" title="Oldest data shown on this tab. Stale = older than the refresh interval.">Last updated: <b><%= data.lastUpdated || '—' %></b><% if (data.stale) { %> <span class="ie-mil-badge ie-mil-badge-stale">stale</span><% } %></span>
             <a href="#" class="button ie-mil-refresh ie-spy-refresh <%= data.loading ? 'ie-mil-disabled' : '' %>">Refresh</a>
         </div>
     </div>
@@ -34,12 +36,15 @@
             </tr>
             <% _.each(data.cities, function(c) { var h = c.hideout; %>
                 <tr class="<%= c.id === data.selectedCityId ? 'ie-mil-row-current' : '' %>">
-                    <td><span class="ie-mil-coords"><%- c.coords %></span> <b><%- c.name %></b></td>
+                    <td><span class="ie-mil-coords"><%- c.coords %></span> <b><%- c.name %></b>
+                        <% if (c.updating) { %><span class="ie-mil-badge ie-mil-badge-updating">updating…</span>
+                        <% } else if (c.stale) { %><span class="ie-mil-badge ie-mil-badge-stale" title="Older than the refresh interval">stale · <%= c.ago %></span><% } %>
+                    </td>
                     <% if (c.position === null) { %>
                         <td colspan="6" class="ie-mil-muted">
                             <%= c.known ? 'No Spy hideout' : 'Buildings not known yet: open this city once' %>
                         </td>
-                    <% } else if (!h || h.status === 'loading') { %>
+                    <% } else if (!h || (h.status === 'loading' && !c.updating)) { %>
                         <td colspan="6" class="ie-mil-muted">Loading...</td>
                     <% } else if (h.status === 'error' && h.level === undefined) { %>
                         <td colspan="6"><span class="ie-mil-warn"><%- h.error %></span></td>

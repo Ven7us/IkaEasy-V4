@@ -31,8 +31,10 @@
             <div class="ie-mil-status">
                 <% if (data.loading) { %>
                     <span class="ie-mil-loading"><img src="<%= url('/images/loading.gif') %>" /> Loading military data...</span>
+                <% } else if (data.updating) { %>
+                    <span class="ie-mil-loading ie-mil-updating"><img src="<%= url('/images/loading.gif') %>" /> Updating in background...</span>
                 <% } %>
-                <span class="ie-mil-updated">Last updated: <b><%= data.lastUpdated || '—' %></b></span>
+                <span class="ie-mil-updated <%= data.stale ? 'ie-mil-stale' : '' %>" title="Oldest data shown on this tab. Stale = older than the refresh interval.">Last updated: <b><%= data.lastUpdated || '—' %></b><% if (data.stale) { %> <span class="ie-mil-badge ie-mil-badge-stale">stale</span><% } %></span>
                 <a href="#" class="button ie-mil-refresh <%= data.loading ? 'ie-mil-disabled' : '' %>">Refresh</a>
             </div>
         </div>

@@ -15,6 +15,8 @@ export default {
     "auto_accept_daily_bonus": true,
     "prevent_accidental_colony_destruction": true,
     "empire": true,
+    "empire_bg_refresh": true,
+    "empire_bg_refresh_interval": 5,
     "notes": false,
     "city_hotkeys": true,
     "quick_menu": false,

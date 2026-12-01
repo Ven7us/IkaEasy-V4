@@ -1,79 +1,122 @@
 import Parent from './dummy.js';
 import Tooltip from '../../../helper/tooltip.js';
-import Storage from '../../../helper/storage.js';
+import * as EmpireCache from '../../../data/empireCache.js';
+import { refreshCity, refreshPalace, isCityRefreshing } from '../../../data/empireRefresh.js';
+
+// The palace (government) is re-read once per page load and on every manual refresh.
+let palaceReadThisPage = false;
 
 class Module extends Parent {
-    $loader;
     loaderEl = '#empire_sync';
     constructor(parent) {
-        super(parent, 'resources.ejs')
+        super(parent, 'resources.ejs');
+
+        this.syncing = false;
+        this.requestDraw = _.throttle(() => this.draw(), 500);
     }
 
     init() {
     }
 
+    async draw() {
+        if (this.parent && this.parent.activeModule && this.parent.activeModule !== this) {
+            return;
+        }
+
+        return super.draw();
+    }
+
     async getRenderData(callback) {
+        // Stored city data is shown at once; rows older than the refresh interval are marked and re-read.
+        const rows = {};
+        let oldest = null;
+        let stale = 0;
+        _.each(this._cities, (city) => {
+            const at = Front.ikaeasyData.getCity(city.id).get('updatingTime') || 0;
+            const isStale = EmpireCache.isStale(at);
+            rows[city.id] = {
+                stale: isStale,
+                refreshing: isCityRefreshing(city.id),
+                ago: EmpireCache.ago(at)
+            };
+            stale += isStale ? 1 : 0;
+            oldest = oldest === null ? at : Math.min(oldest, at);
+        });
+
         const data = {
             cities: this._cities,
             selectedCityId: this._data.cities.selectedCityId,
-            manager: Front.ikaeasyData
+            manager: Front.ikaeasyData,
+            rows,
+            syncing: this.syncing,
+            staleCount: stale,
+            lastUpdated: oldest ? EmpireCache.ago(oldest) : null
         };
 
         await callback(data);
     }
 
-    afterRender() {
-        this.getLoader();
-        this.syncAll();
+    afterFirstRender() {
+        this.startDrawTimer();
+        this.syncAll(false);
     }
 
-    getLoader(){
-        this.$loader = $(this.loaderEl);
-    }
-
-    startLoader(){
-        if (this.$loader.hasClass('rotate')) {
+    /**
+     * Re-reads cities one by one through the shared, spaced-out request queue and redraws after each.
+     * force = every city (Refresh button), otherwise only cities older than the refresh interval.
+     */
+    async syncAll(force = false) {
+        if (this.syncing) {
+            this.pendingForce = this.pendingForce || force;
             return;
         }
 
-        this.$loader.addClass('rotate');
-    }
+        const cities = Front.ikaeasyData.ownCities.filter(c => force || EmpireCache.isStale(c.get('updatingTime')));
+        const palace = force || !palaceReadThisPage;
+        if (!cities.length && !palace) {
+            return;
+        }
 
-    async syncAll(force = false) {
-        const lastUpdateStorage = await Storage.get("empire");
-        const nowTime = _.now();
-        if(lastUpdateStorage && !force){
-            const lastUpdate = lastUpdateStorage.update_time;
-            const oneMinute = 1 * 60000;
-            const tenMinutes = oneMinute * 10;
-            if(this.firstRender){
-                this.firstRender = false;
-                if(lastUpdate + oneMinute > nowTime){ return; }
-            }else{
-                if(lastUpdate + tenMinutes > nowTime){ return;}
+        this.syncing = true;
+        this.requestDraw();
+
+        for (const city of cities) {
+            if (this.destroyed) {
+                break;
+            }
+
+            try {
+                const p = refreshCity(city.cityId);
+                this.requestDraw();
+                await p;
+            } catch (e) {
+                console.warn(`[IkaEasy] Could not refresh city #${city.cityId}`, e);
+            }
+            this.requestDraw();
+        }
+
+        if (palace && !this.destroyed) {
+            palaceReadThisPage = true;
+            try {
+                await refreshPalace();
+            } catch (e) {
+                console.warn('[IkaEasy] Palace sync failed', e);
             }
         }
 
-        this.stopDrawTimer();
-        this.startLoader();//loader will stop after re-render
-        await Storage.set("empire", {
-            "update_time": nowTime
-        });
-
-        try {
-            await Front.ikaeasyData.ajaxUpdateAllCities();
-            await Front.ikaeasyData.ajaxUpdatePalace();
-        } catch (e) {
-            console.warn('[IkaEasy] Resources sync failed', e);
+        this.syncing = false;
+        if (!this.destroyed) {
+            this.requestDraw();
+            if (this.pendingForce) {
+                this.pendingForce = false;
+                this.syncAll(true);
+            }
         }
-        this.draw();
-        this.startDrawTimer();
     }
 
     onRegisterClickHandlers($el){
         this.onClick(this.loaderEl, (e) => {
             e.preventDefault();
-            this.startLoader();
             this.syncAll(true);
         });
 
@@ -126,6 +169,7 @@ class Module extends Parent {
     }
 
     onDestroy() {
+        this.destroyed = true;
         Tooltip.hide();
     }
 }

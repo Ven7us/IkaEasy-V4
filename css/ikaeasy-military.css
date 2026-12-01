@@ -123,3 +123,29 @@
 }
 .ikaeasy-empire-wrapper .ie-ap.ie-ap-zero { background: var(--ie_red); color: #fff; }
 .ikaeasy-empire-wrapper .ie-ap.ie-ap-unknown { opacity: .6; }
+
+/* Empire Manager: cached data, background refresh, stale / updating markers */
+.ikaeasy-empire-wrapper .ie-empire-bgbar {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px;
+    padding: 2px 6px; font-size: 11px; color: #542c0f;
+}
+.ikaeasy-empire-wrapper .ie-empire-bgbar label { cursor: pointer; }
+.ikaeasy-empire-wrapper .ie-empire-bgbar input[type="checkbox"] { vertical-align: middle; margin: 0 2px 0 0; }
+.ikaeasy-empire-wrapper .ie-empire-bgbar input[type="number"] { width: 42px; padding: 0 2px; font-size: 11px; }
+.ikaeasy-empire-wrapper .ie-empire-syncline {
+    display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 6px;
+    padding: 3px 6px; font-size: 11px;
+}
+.ikaeasy-empire-wrapper .ie-mil-stale { color: #b05a00; }
+.ikaeasy-empire-wrapper .ie-mil-updating { color: #1f5f8b; }
+.ikaeasy-empire-wrapper .ie-mil-badge-stale { background: #f6dfb0; color: #7a4a00; border-color: #d9a441; }
+.ikaeasy-empire-wrapper .ie-mil-badge-updating { background: #dbeaf5; color: #1f5f8b; border-color: #8fb7d6; }
+.ikaeasy-empire-wrapper .ie-row-state {
+    display: block; font-size: 10px; font-style: normal; line-height: 12px; margin-top: 1px;
+}
+.ikaeasy-empire-wrapper .ie-row-state-stale { color: #b05a00; }
+.ikaeasy-empire-wrapper .ie-row-state-updating { color: #1f5f8b; }
+.ikaeasy-empire-wrapper tr.ie-row-stale td.empire-resource,
+.ikaeasy-empire-wrapper tr.ie-row-stale td.empire-research,
+.ikaeasy-empire-wrapper tr.ie-row-stale td.empire-corruption { opacity: .7; }
+.ikaeasy-empire-wrapper tr.ie-row-refreshing td { background-image: linear-gradient(90deg, rgba(143,183,214,.18), rgba(143,183,214,0)); }
