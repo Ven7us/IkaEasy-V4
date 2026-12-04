@@ -97,3 +97,9 @@ there. The optional debug details (your cities, resources and troops) become par
 - V4 builds on that 3.1.0.24 release.
 
 Saving battle reports uses **ikalogs.ru**, a third-party service run by ZigFreeD. It is not part of this project.
+
+The original IkaEasy is MIT-licensed, see [LICENSE-IkaEasy-original.md](LICENSE-IkaEasy-original.md).
+
+## Privacy
+
+See [PRIVACY.md](PRIVACY.md).
