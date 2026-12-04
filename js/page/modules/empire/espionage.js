@@ -29,6 +29,11 @@ class Module extends Parent {
         return super.draw();
     }
 
+    // Live refresh while the Empire Manager is open (see empire.js)
+    liveRefresh() {
+        return this.loadAll(true);
+    }
+
     async loadAll(force) {
         if (this.loading) {
             return;
@@ -47,13 +52,8 @@ class Module extends Parent {
         this.loading = true;
         this.requestDraw();
         try {
-            for (const city of todo) {
-                if (this.destroyed) {
-                    return;
-                }
-                await loadHideout(city, force);
-                this.requestDraw();
-            }
+            // every hideout at once, redrawn as each answer arrives
+            await Promise.all(todo.map(city => loadHideout(city, force).catch((e) => console.error('[IkaEasy Spies]', e)).then(() => !this.destroyed && this.requestDraw())));
         } catch (e) {
             console.error('[IkaEasy Spies]', e);
         } finally {

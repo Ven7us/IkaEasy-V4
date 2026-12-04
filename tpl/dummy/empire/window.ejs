@@ -5,6 +5,11 @@
     <li data-tab="espionage" class="tab"><b><%= LANGUAGE.getLocalizedString('empire.tab_espionage') %></b></li>
 </ul>
 <div class="ie-empire-bgbar">
+    <label title="<%- lget('empire.live_refresh_hint') %>">
+        <input type="checkbox" class="ie-live-refresh-toggle" <%= data.liveEnabled ? 'checked="checked"' : '' %> /> <%= lget('empire.live_refresh') %>
+    </label>
+    <%= lget('empire.bg_every') %> <input type="number" min="5" max="300" step="1" class="ie-live-refresh-interval" value="<%= data.liveInterval %>" /> <%= lget('empire.live_sec') %>
+    &nbsp;&middot;&nbsp;
     <label title="<%- lget('empire.bg_refresh_hint') %>">
         <input type="checkbox" class="ie-bg-refresh-toggle" <%= data.bgEnabled ? 'checked="checked"' : '' %> /> <%= lget('empire.bg_refresh') %>
     </label>

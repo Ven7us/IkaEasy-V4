@@ -2,7 +2,7 @@
 
 A Chrome extension (Manifest V3) that makes the Ikariam browser game easier to play: overviews, tooltips and
 shortcuts on top of the game's own screens. It is a convenience tool, not a bot: it never sends actions on its own.
-Everything it loads in the background is read-only, one request at a time with pauses in between.
+Everything it loads is read-only; background refresh goes one request at a time with pauses in between.
 
 V4 continues **IkaEasy V3 3.1.0.24**, the last version published on the Chrome Web Store.
 
@@ -16,6 +16,11 @@ V4 continues **IkaEasy V3 3.1.0.24**, the last version published on the Chrome W
   It runs only while the game tab is visible, waits until the game itself is quiet, and only one open tab
   per world does the work. A status line shows when data was last updated, how many cities are stale, and
   has a "Refresh all cities now" button.
+- **Fast manual refresh.** Refresh buttons and opened tabs read all cities at the same time, so a full refresh
+  takes about one server round trip instead of one per city. They also go ahead of any background refresh.
+- **Live while open.** While the Empire Manager is open and the game tab is visible, the open tab updates itself
+  every 10 seconds (adjustable from 5 to 300), starting right when the window opens. A new round starts only after
+  the previous one finished, and it pauses while the game tab is hidden.
 - **Passive updates.** Whenever you open a city's troops, barracks, shipyard, the military advisor, combat
   reports or a Spy hideout yourself, that same data updates the Empire Manager. No extra requests are made.
 - **Action points** per city (available / total).

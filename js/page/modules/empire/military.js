@@ -168,6 +168,11 @@ class Module extends Parent {
         }
     }
 
+    // Live refresh while the Empire Manager is open (see empire.js): re-read what the visible subtab shows.
+    liveRefresh() {
+        return this.ensureLoaded(ui.subtab, true);
+    }
+
     ensureLoaded(subtab, force = false) {
         const withRedraw = p => p.then(() => !this.destroyed && this.requestDraw());
         // With background refresh on, stale entries are left to it (stored data stays on screen, marked
@@ -183,36 +188,31 @@ class Module extends Parent {
 
         switch (subtab) {
             case 'overview':
-                this.run('overview', async () => {
+                return this.run('overview', async () => {
+                    // movements and every location's troops at once
+                    const loads = [];
                     if (needed(getMovements())) {
-                        withRedraw(loadMovements(force));
+                        loads.push(withRedraw(loadMovements(force)));
                     }
                     for (const loc of getLocations()) {
-                        if (this.destroyed) {
-                            return;
-                        }
                         if (needed(getGarrison(loc.id))) {
-                            await withRedraw(loadGarrison(loc, force));
+                            loads.push(withRedraw(loadGarrison(loc, force)));
                         }
                     }
+                    await Promise.all(loads);
                 });
                 break;
 
             case 'production':
-                this.run('production', async () => {
-                    for (const loc of getLocations().filter(l => l.relationship === Relationship.OWN)) {
-                        if (this.destroyed) {
-                            return;
-                        }
-                        if (needed(getProduction(loc.id))) {
-                            await withRedraw(loadProduction(loc.id, force));
-                        }
-                    }
+                return this.run('production', async () => {
+                    await Promise.all(getLocations()
+                        .filter(l => l.relationship === Relationship.OWN && needed(getProduction(l.id)))
+                        .map(l => withRedraw(loadProduction(l.id, force))));
                 });
                 break;
 
             case 'movements':
-                this.run('movements', async () => {
+                return this.run('movements', async () => {
                     if (needed(getMovements())) {
                         await withRedraw(loadMovements(force));
                     }
@@ -220,13 +220,11 @@ class Module extends Parent {
                 break;
 
             case 'battles':
-                this.run('battles', async () => {
-                    if (needed(getMovements())) {
-                        await withRedraw(loadMovements(force));
-                    }
-                    if (needed(getCombats())) {
-                        await withRedraw(loadCombats(force));
-                    }
+                return this.run('battles', async () => {
+                    await Promise.all([
+                        needed(getMovements()) && withRedraw(loadMovements(force)),
+                        needed(getCombats()) && withRedraw(loadCombats(force))
+                    ]);
                 });
                 break;
         }

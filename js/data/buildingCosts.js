@@ -287,13 +287,9 @@ export function ensureTables(needs) {
             if (!tables.names[Buildings.CHRONOS_FORGE] && missing.indexOf(Buildings.CHRONOS_FORGE) === -1) {
                 missing.push(Buildings.CHRONOS_FORGE);
             }
-            for (const key of missing) {
-                try {
-                    await loadTable(key);
-                } catch (e) {
-                    debug('table failed', key, e);
-                }
-            }
+            await Promise.all(missing.map(key => loadTable(key).catch((e) => {
+                debug('table failed', key, e);
+            })));
             return true;
         } catch (e) {
             debug('ensureTables failed', e);

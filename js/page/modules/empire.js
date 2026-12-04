@@ -3,6 +3,12 @@ import Parent from './dummy.js';
 import { addToLeftMenu } from '../../utils.js';
 import * as EmpireRefresh from '../../data/empireRefresh.js';
 
+// Live refresh: while the window is open and the game tab visible, the open tab re-reads its data
+const LIVE_DEFAULT = 10;    // seconds
+const LIVE_MIN = 5;
+const LIVE_MAX = 300;
+const LIVE_FIRST_DELAY = 300;   // ms, lets a just-opened tab draw its stored data first
+
 
 class Module extends Parent {
     init() {
@@ -29,6 +35,7 @@ class Module extends Parent {
         });
 
         this._window.on('close', () => {
+            this.stopLive();
             this._window = null;
             EmpireRefresh.events.off('status.empireWindow');
             this.activeModule && this.activeModule.destroy();
@@ -39,6 +46,8 @@ class Module extends Parent {
             this._window.getContent().addClass('ikaeasy-empire-wrapper');
 
             const tpl = await this.render('dummy/empire/window', {
+                liveEnabled: this.liveEnabled(),
+                liveInterval: this.liveInterval(),
                 bgEnabled: EmpireRefresh.enabled(),
                 bgInterval: Math.round(this.refreshInterval() / 60000)
             });
@@ -52,7 +61,73 @@ class Module extends Parent {
 
             this.bindBackgroundSettings();
             this.changeTab('resources');
+            this.startLive();
         });
+    }
+
+    /* ---------- live refresh while the window is open ---------- */
+
+    liveEnabled() {
+        return this.options.get('empire_live_refresh', true) !== false;
+    }
+
+    // seconds between the end of one round and the start of the next
+    liveInterval() {
+        const sec = parseInt(this.options.get('empire_live_interval')) || LIVE_DEFAULT;
+        return Math.min(Math.max(sec, LIVE_MIN), LIVE_MAX);
+    }
+
+    startLive() {
+        this.stopLive();
+        this._liveVisibility = () => !document.hidden && this.liveSoon();
+        document.addEventListener('visibilitychange', this._liveVisibility);
+        this.liveSoon();
+    }
+
+    stopLive() {
+        clearTimeout(this._liveTimer);
+        this._liveTimer = null;
+        if (this._liveVisibility) {
+            document.removeEventListener('visibilitychange', this._liveVisibility);
+            this._liveVisibility = null;
+        }
+    }
+
+    // next round as soon as possible (window opened, tab switched, game tab visible again)
+    liveSoon() {
+        this.scheduleLive(LIVE_FIRST_DELAY);
+    }
+
+    scheduleLive(ms) {
+        clearTimeout(this._liveTimer);
+        if (this._window) {
+            this._liveTimer = setTimeout(() => this.liveTick(), ms);
+        }
+    }
+
+    async liveTick() {
+        if (!this._window) {
+            return;
+        }
+        // a round still running (slow answers) is never doubled: the next one waits for it
+        if (this._liveBusy) {
+            this.scheduleLive(1000);
+            return;
+        }
+        if (document.hidden || !this.liveEnabled() || !this.activeModule || !this.activeModule.liveRefresh) {
+            this.scheduleLive(this.liveInterval() * 1000);
+            return;
+        }
+
+        this._liveBusy = true;
+        try {
+            await this.activeModule.liveRefresh();
+        } catch (e) {
+            console.warn('[IkaEasy] live refresh failed', e);
+        } finally {
+            this._liveBusy = false;
+        }
+        this.scheduleLive(this.liveInterval() * 1000);
     }
 
     refreshInterval() {
@@ -72,6 +147,19 @@ class Module extends Parent {
         $bar.find('.ie-bg-refresh-toggle').change((e) => {
             this.options.set('empire_bg_refresh', e.currentTarget.checked);
             EmpireRefresh.kick();
+        });
+
+        $bar.find('.ie-live-refresh-toggle').change((e) => {
+            this.options.set('empire_live_refresh', e.currentTarget.checked);
+            this.liveSoon();
+        });
+
+        $bar.find('.ie-live-refresh-interval').change((e) => {
+            let sec = parseInt(e.currentTarget.value) || LIVE_DEFAULT;
+            sec = Math.min(Math.max(sec, LIVE_MIN), LIVE_MAX);
+            e.currentTarget.value = sec;
+            this.options.set('empire_live_interval', sec);
+            this.scheduleLive(sec * 1000);
         });
 
         $bar.find('.ie-bg-refresh-interval').change((e) => {
@@ -118,6 +206,7 @@ class Module extends Parent {
         try {
             let {default: module} = await import(`../../../js/page/modules/empire/${tab}.js`);
             this.activeModule = new module(this);
+            this.liveSoon();
         } catch (error) {
             console.log(error);
         }
@@ -148,6 +237,7 @@ class Module extends Parent {
 
 
     destroy() {
+        this.stopLive();
         this.activeModule && this.activeModule.destroy();
     }
 }

@@ -4,6 +4,7 @@ import Parent from './dummy.js';
 import { Buildings } from '../../../const.js';
 import { secondToTime, getItem, setItem } from '../../../utils.js';
 import { getUpgradeCost, isMaxLevel, ensureTables } from '../../../data/buildingCosts.js';
+import { refreshCity } from '../../../data/empireRefresh.js';
 
 const DB = Db.db();
 
@@ -253,7 +254,24 @@ class Module extends Parent {
         return city.getBuildingsCostDiscount();
     }
 
+    // Live refresh while the Empire Manager is open (see empire.js): building levels come with each city's read
+    async liveRefresh() {
+        if (this.refreshing) {
+            return;
+        }
+        this.refreshing = true;
+        try {
+            await Promise.all(Front.ikaeasyData.ownCities.map(c => refreshCity(c.cityId).catch(() => {})));
+        } finally {
+            this.refreshing = false;
+        }
+        if (!this.destroyed) {
+            this.draw();
+        }
+    }
+
     onDestroy() {
+        this.destroyed = true;
         Tooltip.hide();
         Front.ikaeasyData.off('update.empireBuildings');
     }

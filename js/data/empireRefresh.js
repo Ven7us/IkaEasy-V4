@@ -37,7 +37,7 @@ export const events = new Event();
 
 const tabToken = `${_.now()}-${Math.random().toString(36).slice(2)}`;
 const attempts = {};        // task key -> last attempt
-const cityRefreshes = {};   // cityId -> running promise
+const cityRefreshes = {};   // cityId -> { p: running promise, background: sent by background refresh }
 let started = false;
 let firstTickDone = false;
 let running = false;
@@ -105,17 +105,24 @@ function refreshView(params, pace) {
 /** Re-reads a city through its town hall view (same request the Resources tab always used). */
 export function refreshCity(cityId, pace) {
     cityId = parseInt(cityId);
-    if (cityRefreshes[cityId]) {
-        return cityRefreshes[cityId];
+    const background = !!(pace && pace.gate);
+    const running = cityRefreshes[cityId];
+    // share a read already on its way, except a background one when the player asks: that may still be
+    // waiting for a quiet game, so the player's read goes ahead on its own
+    if (running && (background || !running.background)) {
+        return running.p;
     }
 
     const params = { view: 'townHall', cityId, position: 0, backgroundView: 'city', currentCityId: cityId };
-    const p = refreshView(params, pace).finally(() => {
-        delete cityRefreshes[cityId];
+    const entry = { background };
+    entry.p = refreshView(params, pace).finally(() => {
+        if (cityRefreshes[cityId] === entry) {
+            delete cityRefreshes[cityId];
+        }
     });
 
-    cityRefreshes[cityId] = p;
-    return p;
+    cityRefreshes[cityId] = entry;
+    return entry.p;
 }
 
 /** Re-reads the capital's palace (government form), if its position is known. */

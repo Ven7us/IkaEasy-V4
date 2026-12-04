@@ -72,6 +72,14 @@ class Module extends Parent {
      * Re-reads cities one by one through the shared, spaced-out request queue and redraws after each.
      * force = every city (Refresh button), otherwise only cities older than the refresh interval.
      */
+    // Live refresh while the Empire Manager is open (see empire.js); skipped while a refresh is already running
+    liveRefresh() {
+        if (this.syncing) {
+            return;
+        }
+        return this.syncAll(true);
+    }
+
     async syncAll(force = false) {
         if (this.syncing) {
             this.pendingForce = this.pendingForce || force;
@@ -87,29 +95,20 @@ class Module extends Parent {
         this.syncing = true;
         this.requestDraw();
 
-        for (const city of cities) {
-            if (this.destroyed) {
-                break;
-            }
+        // all cities (and the palace) at once; each row is redrawn as its answer arrives
+        const reads = cities.map(city => refreshCity(city.cityId).catch((e) => {
+            console.warn(`[IkaEasy] Could not refresh city #${city.cityId}`, e);
+        }).then(() => !this.destroyed && this.requestDraw()));
 
-            try {
-                const p = refreshCity(city.cityId);
-                this.requestDraw();
-                await p;
-            } catch (e) {
-                console.warn(`[IkaEasy] Could not refresh city #${city.cityId}`, e);
-            }
-            this.requestDraw();
-        }
-
-        if (palace && !this.destroyed) {
+        if (palace) {
             EmpireRefresh.markPalaceRead();
-            try {
-                await refreshPalace();
-            } catch (e) {
+            reads.push(refreshPalace().catch((e) => {
                 console.warn('[IkaEasy] Palace sync failed', e);
-            }
+            }));
         }
+
+        this.requestDraw();
+        await Promise.all(reads);
 
         this.syncing = false;
         if (!this.destroyed) {

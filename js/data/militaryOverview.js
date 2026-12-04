@@ -21,7 +21,12 @@ import { CityType, Military, UnitIds, Buildings } from '../const.js';
 import { execute_js, getInt, parseTimeString } from '../utils.js';
 import * as EmpireCache from './empireCache.js';
 import { lastGameActivity } from '../helper/gameActivity.js';
+import { isLocalHost } from './worldIdentity.js';
 
+// Requests the player is waiting for (a Refresh click, an opened tab) are all sent at once, so a refresh takes
+// about one server round trip instead of one per city. MAX_PARALLEL only guards against runaway loops.
+const MAX_PARALLEL = 30;
+// background refresh: one at a time, with its own pauses, and only while none of the player's requests run
 const REQUEST_GAP = 400;
 const REQUEST_TIMEOUT = 20000;
 
@@ -182,7 +187,11 @@ export function relationshipOf(cityId) {
 /* Request layer                                                       */
 /* ------------------------------------------------------------------ */
 
-let queue = Promise.resolve();
+const urgentJobs = [];      // player is waiting: sent at once, in parallel
+const backgroundJobs = [];  // background refresh: one at a time, paced and gated
+let inFlight = 0;
+let backgroundRunning = false;
+let wakeUp = null;          // set while background waits; any new request or finished one calls it
 let lastRequestAt = 0;
 
 function updateActionRequest(token) {
@@ -195,80 +204,169 @@ function updateActionRequest(token) {
     execute_js(`ikariam.model.actionRequest='${token}';`);
 }
 
-function doRequest(params) {
-    const query = $.param(_.assign({}, params, { ajax: 1, actionRequest: Front.data.actionRequest }));
-    const startedAt = _.now();
-    log('request view', params.view, params.cityId ? `city ${params.cityId}` : '');
+// Over plain http (the local game server) Chrome allows 6 connections per host for this tab, shared with the
+// game's own clicks and images. Up to PAGE_LANES requests go from the tab; more go through the extension's
+// background worker, which has its own connections, alternating 127.0.0.1 / localhost (separate hosts to Chrome).
+// That server keeps its own game session, so those requests need no cookies. Gameforge itself uses HTTP/2: no limit.
+const PAGE_LANES = 4;
+let pageInFlight = 0;
+let workerTurn = 0;
 
+function fetchViaPage(query) {
+    pageInFlight++;
     return new Promise((resolve, reject) => {
         $.ajax({
             url: `?${query}`,
             type: 'GET',
             dataType: 'text',
             timeout: REQUEST_TIMEOUT,
-            success: (text) => {
-                let json;
-                try {
-                    json = JSON.parse(text);
-                } catch (e) {
-                    reject(new Error(t('mil.err_unexpected')));
-                    return;
-                }
+            success: resolve,
+            error: (xhr, status) => reject(new Error(t('mil.err_request', { STATUS: status || xhr.status })))
+        });
+    }).finally(() => {
+        pageInFlight--;
+    });
+}
 
-                if (!Array.isArray(json)) {
-                    reject(new Error(t('mil.err_format')));
-                    return;
-                }
+function fetchViaWorker(query) {
+    const url = new URL(`?${query}`, location.href);
+    url.hostname = (workerTurn++ % 2) ? 'localhost' : '127.0.0.1';
 
-                const commands = {};
-                json.forEach((c) => {
-                    if (Array.isArray(c) && c.length === 2 && typeof c[0] === 'string' && !(c[0] in commands)) {
-                        commands[c[0]] = c[1];
-                    }
-                });
-
-                // If the game sent its own request meanwhile, its token is newer than ours: leave it alone.
-                const global = commands.updateGlobalData;
-                if (global && lastGameActivity() < startedAt) {
-                    updateActionRequest(global.actionRequest);
-                }
-
-                resolve({ raw: text, commands, fetchedAt: _.now(), serverTime: findServerTime(commands) });
-            },
-            error: (xhr, status) => {
-                reject(new Error(t('mil.err_request', { STATUS: status || xhr.status })));
+    return new Promise((resolve, reject) => {
+        chrome.runtime.sendMessage({ cmd: 'local_view', url: url.href, timeout: REQUEST_TIMEOUT }, (res) => {
+            if (chrome.runtime.lastError || !res) {
+                reject(new Error(t('mil.err_request', { STATUS: (chrome.runtime.lastError && chrome.runtime.lastError.message) || 'error' })));
+            } else if (!res.ok) {
+                reject(new Error(t('mil.err_request', { STATUS: res.status || res.error })));
+            } else {
+                resolve(res.text);
             }
         });
     });
 }
 
-// Serialised + spaced out so we never burst the server (other tabs may be busy at the same time).
-// pace: minimum pause after the previous request in ms, or { gap, gate } for background refresh, where
-// gate() resolves once sending is allowed (tab visible, game quiet). It is checked right before sending.
+function fetchView(query) {
+    if (isLocalHost() && pageInFlight >= PAGE_LANES) {
+        return fetchViaWorker(query).catch(() => fetchViaPage(query));   // worker unavailable: still works, slower
+    }
+    return fetchViaPage(query);
+}
+
+function doRequest(params) {
+    const query = $.param(_.assign({}, params, { ajax: 1, actionRequest: Front.data.actionRequest }));
+    const startedAt = _.now();
+    log('request view', params.view, params.cityId ? `city ${params.cityId}` : '');
+
+    return new Promise((resolve, reject) => {
+        fetchView(query).then((text) => {
+            let json;
+            try {
+                json = JSON.parse(text);
+            } catch (e) {
+                reject(new Error(t('mil.err_unexpected')));
+                return;
+            }
+
+            if (!Array.isArray(json)) {
+                reject(new Error(t('mil.err_format')));
+                return;
+            }
+
+            const commands = {};
+            json.forEach((c) => {
+                if (Array.isArray(c) && c.length === 2 && typeof c[0] === 'string' && !(c[0] in commands)) {
+                    commands[c[0]] = c[1];
+                }
+            });
+
+            // If the game sent its own request meanwhile, its token is newer than ours: leave it alone.
+            const global = commands.updateGlobalData;
+            if (global && lastGameActivity() < startedAt) {
+                updateActionRequest(global.actionRequest);
+            }
+
+            resolve({ raw: text, commands, fetchedAt: _.now(), serverTime: findServerTime(commands) });
+        }, reject);
+    });
+}
+
+// pace: background refresh passes { gap, gate }, where gate() resolves once sending is allowed (tab visible,
+// game quiet). Everything else is the player waiting: sent right away, in parallel with the rest.
 function request(params, pace = REQUEST_GAP) {
-    const gap = typeof pace === 'number' ? pace : pace.gap;
-    const gate = (pace && pace.gate) || null;
+    const job = { params };
+    const p = new Promise((resolve, reject) => {
+        job.resolve = resolve;
+        job.reject = reject;
+    });
 
-    const run = async () => {
-        const wait = lastRequestAt + gap - _.now();
-        if (wait > 0) {
-            await new Promise(r => setTimeout(r, wait));
-        }
+    if (pace && pace.gate) {
+        job.gap = pace.gap;
+        job.gate = pace.gate;
+        backgroundJobs.push(job);
+    } else {
+        urgentJobs.push(job);
+    }
 
-        if (gate) {
-            await gate();
-        }
-
-        try {
-            return await doRequest(params);
-        } finally {
-            lastRequestAt = _.now();
-        }
-    };
-
-    const p = queue.then(run, run);
-    queue = p.catch(() => {});
+    pump();
     return p;
+}
+
+async function send(job) {
+    inFlight++;
+    try {
+        job.resolve(await doRequest(job.params));
+    } catch (e) {
+        job.reject(e);
+    } finally {
+        inFlight--;
+        lastRequestAt = _.now();
+        pump();
+    }
+}
+
+function pump() {
+    while (urgentJobs.length && inFlight < MAX_PARALLEL) {
+        send(urgentJobs.shift());
+    }
+
+    wakeUp && wakeUp();
+    if (!backgroundRunning && backgroundJobs.length) {
+        runBackground();
+    }
+}
+
+async function runBackground() {
+    backgroundRunning = true;
+
+    while (backgroundJobs.length) {
+        // never next to the player's requests: wait until they are done, then the pause, then the gate
+        if (urgentJobs.length || inFlight) {
+            await new Promise(r => { wakeUp = r; });
+            wakeUp = null;
+            continue;
+        }
+
+        const job = backgroundJobs[0];
+        const wait = lastRequestAt + job.gap - _.now();
+        const arrived = new Promise(r => { wakeUp = r; });
+        const ready = (async () => {
+            if (wait > 0) {
+                await new Promise(r => setTimeout(r, wait));
+            }
+            await job.gate();
+            return true;
+        })();
+        const isReady = await Promise.race([ready, arrived.then(() => false)]);
+        wakeUp = null;
+        if (!isReady || urgentJobs.length || inFlight) {
+            continue;   // the player asked for something meanwhile: that goes first
+        }
+
+        backgroundJobs.shift();
+        await send(job);
+    }
+
+    backgroundRunning = false;
 }
 
 export function findServerTime(commands) {
@@ -905,7 +1003,8 @@ export async function loadProduction(cityId, force = false, pace = REQUEST_GAP) 
         const errors = [];
         const targets = productionTargets(city);
 
-        for (const t of targets) {
+        // barracks and shipyards of this city at once (results keep the targets' order)
+        await Promise.all(targets.map(async (t, i) => {
             try {
                 const resp = await request({
                     view: t.kind,
@@ -916,14 +1015,14 @@ export async function loadProduction(cityId, force = false, pace = REQUEST_GAP) 
 
                 const items = parseProduction(resp, t.kind);
                 log(`city ${cityId} ${t.kind}: ${items.length} queued batches`);
-                queues.push({ kind: t.kind, position: t.position, items, cached: false, at: _.now() });
+                queues[i] = { kind: t.kind, position: t.position, items, cached: false, at: _.now() };
             } catch (e) {
                 log(`city ${cityId} ${t.kind} failure`, e.message);
                 const items = cachedTraining(cityId, t.kind);
-                queues.push({ kind: t.kind, position: t.position, items, cached: true, error: e.message });
+                queues[i] = { kind: t.kind, position: t.position, items, cached: true, error: e.message };
                 errors.push(`${t.kind}: ${e.message}`);
             }
-        }
+        }));
 
         _.assign(entry, {
             status: errors.length && errors.length === targets.length ? 'error' : 'ok',

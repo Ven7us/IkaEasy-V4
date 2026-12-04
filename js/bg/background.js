@@ -19,6 +19,10 @@ chrome.runtime.onMessage.addListener((message, sender, callback) => {
             ajaxHTML(message, callback);
             break;
 
+        case 'local_view':
+            localView(message, callback);
+            break;
+
         case 'notification':
             showNotification(message);
             break;
@@ -119,4 +123,31 @@ function ajaxHTML(message, callback) {
             console.error('ajax < ', error);
             callback(null);
         });
+}
+
+
+// A read-only game view on the local game server (127.0.0.1 / localhost). Over plain http Chrome opens only 6
+// connections per host for the game tab; requests sent from here get their own, so a refresh of many cities is
+// not held back in waves. Only GET, only those two hosts, no cookies (that server keeps its own game session).
+function localView(message, callback) {
+    let url;
+    try {
+        url = new URL(message.url);
+    } catch (e) {
+        callback({ ok: false, error: 'bad url' });
+        return;
+    }
+
+    if (url.protocol !== 'http:' || !/^(127\.0\.0\.1|localhost)$/.test(url.hostname) || !url.searchParams.get('view')) {
+        callback({ ok: false, error: 'not a local game view' });
+        return;
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), message.timeout || 20000);
+
+    fetch(url.href, { method: 'GET', credentials: 'omit', signal: controller.signal })
+        .then(response => response.text().then(text => callback({ ok: response.ok, status: response.status, text })))
+        .catch(error => callback({ ok: false, error: error.name === 'AbortError' ? 'timeout' : String(error) }))
+        .finally(() => clearTimeout(timer));
 }
