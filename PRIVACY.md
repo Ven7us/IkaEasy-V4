@@ -24,7 +24,6 @@ does, to update its overviews. It never performs game actions on its own.
   terms. Opening an ikalogs.ru report link inside a game message loads that report from ikalogs.ru.
 - **clip2net.com**: when a game message contains a clip2net.com image link, IkaEasy loads that page to show the image.
 - **Google Fonts**: IkaEasy's stylesheet loads the Open Sans font from Google Fonts.
-- **cookieside.ru**: the IkaEasy Options page shows a banner image loaded from cookieside.ru.
 - **GitHub**: "Report an IkaEasy bug" opens a new GitHub issue page in a new tab with your text filled in. Nothing
   is sent until you submit the issue yourself on GitHub. GitHub issues are public; the optional debug details
   (your cities, resources and troops) become part of the issue if you leave them on.

@@ -82,7 +82,6 @@
         "js/utils.js",
         "js/langs.js",
         "js/sandbox.js",
-        "js/templater.js",
         "js/navigation.js",
         "js/assignedLangs.js",
         "js/initModule.js",
