@@ -1,43 +1,82 @@
 {
-    "version": "3.1.0.24",
+    "version": "4.0.0",
     "enabled": true,
     "text": {
-        "ru": "Мы вернулись :) В связи с новыми требования от Google мы были вынуждены переделать большую часть расширения, к сожалению это могло породить множество новых багов.",
-        "en": "We are back :) Because of new Google requirements for extensions we had to change most part of the app. This could make a lot of new issues."
+        "en": "Welcome to IkaEasy V4! It continues IkaEasy V3 3.1.0.24 and brings it up to date with the current game: a faster Empire Manager, new Military and Spies tabs, building costs and sailing times taken from the game itself, and many fixes.",
+        "bg": "Добре дошли в IkaEasy V4! Тя продължава IkaEasy V3 3.1.0.24 и я обновява за текущата версия на играта: по-бърз мениджър на империята, нови раздели „Армия“ и „Шпиони“, цени на сградите и времена за плаване, взети от самата игра, и много поправки.",
+        "ru": "Добро пожаловать в IkaEasy V4! Она продолжает IkaEasy V3 3.1.0.24 и обновляет её под текущую версию игры: более быстрый менеджер империи, новые вкладки «Армия» и «Шпионы», стоимость зданий и время плавания, взятые из самой игры, и много исправлений."
     },
     "new": {
-        "ru": [
-            "Добавлена поддержка нового здания: Храм богов"
-        ],
         "en": [
-            "Added a new building: Shrine Of Olympus"
+            "Empire Manager opens instantly with saved data, then refreshes only what is out of date. Each world is stored separately.",
+            "Empire Manager background refresh (on by default in Options): keeps data fresh while the game tab is visible, one request at a time.",
+            "Empire Manager updates live while it is open, and the refresh buttons read all cities at the same time.",
+            "New Military tab: troops and fleets per location, barracks and shipyard queues, movements and battles.",
+            "New Spies tab: the Spy hideout of every city and your spies abroad.",
+            "Action points per city in the Empire Manager.",
+            "Transport: amount buttons count in cargo ships (workshop upgrades included), and the max arrow loads full ships only.",
+            "Choose IkaEasy's language in Options, or leave it on Automatic.",
+            "A master switch to turn off all desktop notifications."
+        ],
+        "bg": [
+            "Мениджърът на империята се отваря веднага със запазените данни и после обновява само остарялото. Всеки свят се пази отделно.",
+            "Обновяване във фона на мениджъра на империята (включено по подразбиране в Настройки): данните остават актуални, докато разделът на играта е видим, с по една заявка.",
+            "Мениджърът на империята се обновява сам, докато е отворен, а бутоните за обновяване четат всички градове едновременно.",
+            "Нов раздел „Армия“: войски и флоти по места, опашки в казармата и корабостроителницата, движения и битки.",
+            "Нов раздел „Шпиони“: скривалището на всеки град и вашите шпиони в чужбина.",
+            "Точки за действие на всеки град в мениджъра на империята.",
+            "Транспорт: бутоните за количество броят в търговски кораби (с подобренията от работилницата), а стрелката за максимум товари само пълни кораби.",
+            "Изберете езика на IkaEasy в Настройки или го оставете на Автоматично.",
+            "Общ превключвател за изключване на всички известия на работния плот."
+        ],
+        "ru": [
+            "Менеджер империи открывается сразу с сохранёнными данными и затем обновляет только устаревшее. Каждый мир хранится отдельно.",
+            "Фоновое обновление менеджера империи (включено по умолчанию в настройках): данные остаются актуальными, пока вкладка игры видна, по одному запросу за раз.",
+            "Менеджер империи обновляется сам, пока он открыт, а кнопки обновления читают все города одновременно.",
+            "Новая вкладка «Армия»: войска и флоты по местам, очереди казарм и верфей, перемещения и сражения.",
+            "Новая вкладка «Шпионы»: укрытие шпионов в каждом городе и ваши шпионы за границей.",
+            "Очки действий каждого города в менеджере империи.",
+            "Транспорт: кнопки количества считают в торговых кораблях (с учётом улучшений мастерской), а стрелка максимума грузит только полные корабли.",
+            "Выберите язык IkaEasy в настройках или оставьте «Автоматически».",
+            "Общий переключатель, чтобы отключить все уведомления на рабочем столе."
         ]
     },
     "fixed": {
-        "ru": [
-            "Исправлено отображение кружков в городе после добавления новых зданий в игру",
-            "Исправлено отображание кнопков в транспорте ресурсов",
-            "Убрано ограничение на максимальный уровень склада в докладе шпиона",
-            "Исправлена ошибка показывающая требование ввода логина и пароля если в сообщении была ссылка на картинку",
-            "Исправлено суммирование ресурсов в транспорте (теперь учитываются постфиксы \"k\")",
-            "Другие баги"
-        ],
         "en": [
-            "Fixed the display of circles in the city after adding new buildings to the game",
-            "The issue of showing buttons in the transport window.",
-            "The restriction on the maximum warehouse level has been removed in the spy report",
-            "Fixed a bug demanding login and password input if there was a link to an image in the message",
-            "Fixed the summation of resources in transport (now the 'k' postfixes are taken into account)",
-            "Other bugs"
+            "Building upgrade costs come from the game itself instead of an outdated table, and reductions are capped at 50 % like in the game.",
+            "The upgrade and demolish shortcuts work again.",
+            "Buildings added after 2023 (Dockyard, Shrine of the Gods, Chronos' Forge) are shown with the game's own icons.",
+            "Sailing times use this world's real speed.",
+            "The island search works again in current browsers.",
+            "Memory leaks in long sessions.",
+            "A text missing from a translation shows in English instead of blank.",
+            "Island and map data is no longer uploaded to third-party sites."
+        ],
+        "bg": [
+            "Цените за подобряване на сградите идват от самата игра вместо от остаряла таблица, а намаленията са ограничени до 50 % като в играта.",
+            "Бързите бутони за подобряване и разрушаване работят отново.",
+            "Сградите, добавени след 2023 г. (например Ковачницата на Кронос), се показват с иконите от играта.",
+            "Времената за плаване използват реалната скорост на този свят.",
+            "Търсенето на острови работи отново в съвременните браузъри.",
+            "Изтичане на памет при дълги сесии.",
+            "Текст, който липсва в превода, се показва на английски вместо празно.",
+            "Данните за острови и картата вече не се качват в сайтове на трети страни."
+        ],
+        "ru": [
+            "Стоимость улучшения зданий берётся из самой игры вместо устаревшей таблицы, а скидки ограничены 50 %, как в игре.",
+            "Быстрые кнопки улучшения и сноса снова работают.",
+            "Здания, добавленные после 2023 года (например Кузница Хроноса), показываются с иконками из игры.",
+            "Время плавания учитывает реальную скорость этого мира.",
+            "Поиск островов снова работает в современных браузерах.",
+            "Утечки памяти при долгих сессиях.",
+            "Текст, которого нет в переводе, показывается на английском, а не пустым.",
+            "Данные островов и карты больше не отправляются на сторонние сайты."
         ]
     },
     "hotfix": {
-        "ru": [
-            "Исправлено отображение прироста золота"
-        ],
-        "en": [
-            "Gold gain display has been fixed"
-        ]
+        "en": [],
+        "bg": [],
+        "ru": []
     },
     "options": []
 }

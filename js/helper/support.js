@@ -1,6 +1,11 @@
 import Win from './win.js';
-import {execute_js} from '../utils.js';
+import {getServerDomain, getServerWorld} from '../utils.js';
 import Render from './templater.js';
+
+// Reports open a new GitHub issue with the form filled in; nothing is sent until the user submits it there.
+const ISSUES_URL = 'https://github.com/Ven7us/IkaEasy-V4/issues/new';
+// Longer links are refused by GitHub, so the debug data is then shown in the form to paste by hand.
+const MAX_URL_LENGTH = 8000;
 
 class Support {
 
@@ -19,8 +24,8 @@ class Support {
             this.$el = $(tpl);
             win.getContent().empty().append(this.$el);
 
-            let $textarea = this.$el.find('textarea');
-            this.$el.keydown((e) => {
+            let $textarea = this.$el.find('textarea[name="content"]');
+            $textarea.keydown((e) => {
                 if ([8, 37, 38, 39, 40, 46].indexOf(e.keyCode) > -1) {
                     return true;
                 }
@@ -33,43 +38,36 @@ class Support {
 
             let $issueType = this.$el.find('select[name="issueType"]');
             const $agreeCheck = this.$el.find('input[name="agreeCheck"]');
+            const $button = this.$el.find('button');
 
             $issueType.change(() => {
                 let isBug = $issueType.val() === 'Bug';
                 this.$el.find('input[name="issueDetails"]').closest('div').toggleClass('ikaeasy-disabled-div', !isBug);
-                $('#issueDetails').prop('checked', isBug).prop('disabled', !isBug);
+                $('#issueDetails').prop('disabled', !isBug);
+                if (!isBug) {
+                    $('#issueDetails').prop('checked', false);
+                }
 
                 if (!isBug) {
-                    this.$el.find('button').prop('disabled', false);
+                    $button.prop('disabled', false);
                     $agreeCheck.closest('div').prop('hidden', true);
                 } else {
                     $agreeCheck.closest('div').prop('hidden', false);
-                    this.$el.find('button').prop('disabled', !$agreeCheck.prop('checked'));
+                    $button.prop('disabled', !$agreeCheck.prop('checked'));
                 }
             });
 
             $agreeCheck.change(() => {
-                if ($agreeCheck.prop('checked')) {
-                    this.$el.find('button').prop('disabled', false);
-                } else {
-                    this.$el.find('button').prop('disabled', true);
-                }
+                $button.prop('disabled', !$agreeCheck.prop('checked'));
             });
 
-            this.$el.find('button').click(async (e) => {
+            $button.click((e) => {
                 e.preventDefault();
                 let $input = this.$el.find('input[name="issueTitle"]');
                 let type = $issueType.val();
                 let title = $input.val().trim();
-                let email = this.$el.find('input[name="issueEmail"]').val().trim();
                 let desc = $textarea.val().trim();
                 let details = ((type === 'Bug') && (this.$el.find('input[name="issueDetails"]').prop('checked')));
-
-                if ((!email) && (type === 'Bug')) {
-                    if (!confirm(LANGUAGE.getLocalizedString('support_confirm_email'))) {
-                        return;
-                    }
-                }
 
                 if (!title) {
                     $input.focus();
@@ -81,15 +79,80 @@ class Support {
                     return;
                 }
 
-                const  cityId = (Front.data.city) ? Front.data.city.id : Front.data.cities.selectedCityId;
-                const body = await Render('helper-support-email', {text: desc, cityId: cityId, email: email, details: details});
+                const debugJson = details ? this.debugJson() : null;
+                let url = this.issueUrl(type, title, this.issueBody(desc, details, debugJson));
+                let tooLong = false;
+                if ((debugJson) && (url.length > MAX_URL_LENGTH)) {
+                    tooLong = true;
+                    url = this.issueUrl(type, title, this.issueBody(desc, details, null));
+                }
 
-                win.remove();
-                chrome.runtime.sendMessage({ cmd: 'ajax', url: 'default/index/ikaeasy', method: 'post', body: {title: title, desc: body, type: type} }, (data) => {
-                    execute_js(`BubbleTips.bindBubbleTip(1, 10, "${LANGUAGE.getLocalizedString('support_sent_success')}")`);
-                });
+                // Opened from the click itself, so the browser does not treat it as a popup.
+                window.open(url, '_blank', 'noopener');
+
+                if (tooLong) {
+                    this.$el.find('.ikaeasy-support-debug').prop('hidden', false)
+                        .find('textarea').val('```json\n' + debugJson + '\n```');
+                } else {
+                    win.remove();
+                }
             });
         });
+    }
+
+    issueUrl(type, title, body) {
+        const params = new URLSearchParams({
+            title: title,
+            body: body,
+            labels: (type === 'Bug') ? 'bug' : 'enhancement'
+        });
+
+        return `${ISSUES_URL}?${params.toString()}`;
+    }
+
+    issueBody(desc, details, debugJson) {
+        const cityId = (Front.data.city) ? Front.data.city.id : Front.data.cities.selectedCityId;
+        let lines = [
+            desc,
+            '',
+            '---',
+            '',
+            '|Field|Value|',
+            '|-----|-----|',
+            `|version|${Front.app_version || '-'}|`,
+            `|server|${getServerDomain()}|`,
+            `|world|${getServerWorld()}|`,
+            `|language|${window.currentLanguage || '-'}|`
+        ];
+
+        if (details) {
+            lines.push(
+                `|background|${Front.bg || '-'}|`,
+                `|template|${Front.tpl || '-'}|`,
+                `|avatarId|${Front.data.avatarId || '-'}|`,
+                `|cityId|${cityId || '-'}|`,
+                '',
+                '### Data',
+                ''
+            );
+
+            if (debugJson) {
+                lines.push('<details>', '<summary>Click to show JSON data</summary>', '', '```json', debugJson, '```', '', '</details>');
+            } else {
+                lines.push('_The JSON data was too long for the link. Paste it here from the IkaEasy report window._');
+            }
+        }
+
+        return lines.join('\n');
+    }
+
+    debugJson() {
+        try {
+            return JSON.stringify(Front.ikaeasyData.getJson());
+        } catch (e) {
+            console.error(e);
+            return null;
+        }
     }
 }
 

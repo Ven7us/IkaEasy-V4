@@ -11,17 +11,13 @@
         <span class="maillabels"><%- lget('support_subject') %>:</span>
         <input type="text" maxlength="255" name="issueTitle" value="" />
     </div>
-    <div class="ikaeasy-support-subject">
-        <span class="maillabels"><%- lget('support_email') %>:</span>
-        <input type="text" maxlength="128" name="issueEmail" value="" placeholder="<%- lget('support_placeholder_optional') %>" />
-    </div>
     <div>
         <span class="maillabels"><%- lget('support_message_body') %>:</span>
         <textarea class="textfield" id="js_ikaeasy_support_text" name="content" maxlength="4000" placeholder="<%- lget('support_message_placeholder') %>"></textarea>
     </div>
     <div style="margin: 0 32px;">
         <label class="ikaeasy-form">
-            <input type="checkbox" name="issueDetails" value="1" checked="checked" id="issueDetails" />
+            <input type="checkbox" name="issueDetails" value="1" id="issueDetails" />
             <i></i><span><%- LANGUAGE.getLocalizedString('support_add_details') %></span>
         </label>
         <br/>
@@ -37,5 +33,11 @@
     </div>
     <div class="centerButton">
         <button disabled class="button"><%- lget('support_send') %></button>
+        <br/>
+        <small><%- lget('support_github_hint') %></small>
+    </div>
+    <div class="ikaeasy-support-debug" hidden>
+        <span class="maillabels"><%- lget('support_too_long') %></span>
+        <textarea class="textfield" readonly="readonly"></textarea>
     </div>
 </div>

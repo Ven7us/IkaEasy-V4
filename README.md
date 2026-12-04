@@ -1,6 +1,6 @@
 # IkaEasy V4
 
-A Chrome extension (Manifest V3) that makes the Ikariam browser game easier to play: overviews, tooltips and
+A Chrome and Edge extension (Manifest V3) that makes the Ikariam browser game easier to play: overviews, tooltips and
 shortcuts on top of the game's own screens. It is a convenience tool, not a bot: it never sends actions on its own.
 Everything it loads is read-only; background refresh goes one request at a time with pauses in between.
 
@@ -78,12 +78,22 @@ V4 continues **IkaEasy V3 3.1.0.24**, the last version published on the Chrome W
 ## Install
 
 1. Download this repository (Code → Download ZIP) and unzip it, or clone it.
-2. Open `chrome://extensions` and turn on **Developer mode**.
+2. Open `chrome://extensions` in Chrome, or `edge://extensions` in Microsoft Edge, and turn on **Developer mode**.
 3. Click **Load unpacked** and select the folder that contains `manifest.json`.
 
 V4 is installed separately from the Web Store version and does not update itself. Turn the Web Store IkaEasy off
 so the two don't run at the same time. Settings from the Web Store version are not carried over.
 
+## Bug reports
+
+"Report an IkaEasy bug" in the game's left menu opens a new issue on
+[GitHub](https://github.com/Ven7us/IkaEasy-V4/issues) with your text filled in. Nothing is sent until you submit it
+there. The optional debug details (your cities, resources and troops) become part of the public issue.
+
 ## Credits
 
-IkaEasy was created by Vlad Tansky (https://github.com/vltansky/IkaEasy). V4 builds on the 3.1.0.24 release.
+- IkaEasy was created by **Vlad Tansky** (https://github.com/vltansky/IkaEasy), versions up to v2.
+- Version 3 (3.1.0.24) was developed by **ZigFreeD**, author of [ikalogs.ru](https://ikalogs.ru).
+- V4 builds on that 3.1.0.24 release.
+
+Saving battle reports uses **ikalogs.ru**, a third-party service run by ZigFreeD. It is not part of this project.

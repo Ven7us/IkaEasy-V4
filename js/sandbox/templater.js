@@ -77,15 +77,12 @@ class Templater {
         let _data = data || {};
         _data.options = Options;
 
-        const isRussianSupported = !!navigator.languages.find(x => x === 'ru-RU' || x === 'ru');
-
         let q = {
             data    : _data,
             include : this.render.bind(this),
             lget    : LANGUAGE.getLocalizedString,
             num     : formatNumber,
             numK    : formatNumberK,
-            isRussianSupported: isRussianSupported,
             url     : (url) => PARAMS.extUrl + url,
             options : Options,
             Utils: {

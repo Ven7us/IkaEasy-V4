@@ -26,13 +26,15 @@ class WhatNews {
 
             win.on('ready', async () => {
                 try {
-                    const lang = (currentLanguage === 'ru') ? 'ru' : 'en';
+                    // Shown in IkaEasy's language when whatnews.json has it, otherwise in English.
+                    const lang = (res.text && res.text[currentLanguage]) ? currentLanguage : 'en';
+                    const pick = (section) => (res[section] && res[section][lang]) || [];
                     const html = await Render('whatNews', {
                         text:       res.text[lang],
-                        new:        res.new[lang],
-                        fixed:      res.fixed[lang],
-                        hotfix:     res.hotfix[lang],
-                        newOptions: res.options,
+                        new:        pick('new'),
+                        fixed:      pick('fixed'),
+                        hotfix:     pick('hotfix'),
+                        newOptions: res.options || [],
                         options:    options,
                         lang:       lang
                     });
@@ -46,14 +48,6 @@ class WhatNews {
                         let name = $input.attr('name');
 
                         options.set(name, $input.prop('checked'));
-                    });
-
-                    win.$el.find('.donate-copy').click((e) => {
-                        const $el = $(e.currentTarget);
-                        const text = $el.data('clipboard-text');
-
-                        // copy to clipboard
-                        navigator.clipboard.writeText(text);
                     });
                 } catch(e) {
                     console.error(e);
