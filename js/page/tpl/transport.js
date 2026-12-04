@@ -39,7 +39,33 @@ class Page extends Parent {
             await this.addAmountButtons($goods);
         }
 
+        this.roundMaxToFullShips($goods);
         this.updateMovements();
+    }
+
+    // The game's "max" arrow loads everything (16,254 wood). Trim that to full cargo ships (16,000 at 500 per ship,
+    // more with workshop upgrades). Clicking it again while already on full ships loads the exact rest.
+    roundMaxToFullShips($container) {
+        $container[0].addEventListener('click', (e) => {
+            const link = e.target.closest && e.target.closest('a.setMax');
+            const li = link && link.closest('li');
+            if (!li || !this._ships || !this._ships.transporter) {
+                return;
+            }
+
+            const $li = $(li);
+            const prev = getInt($li.find('input.textfield').val());
+
+            // let the game fill in its max first
+            setTimeout(() => {
+                const step = this.capacity().transporter;
+                const val = getInt($li.find('input.textfield').val());
+                const full = step ? Math.floor(val / step) * step : val;
+                if (full !== val && full > prev) {
+                    setGameInput($li.find('input.textfield')[0], full);
+                }
+            }, 60);
+        }, true);
     }
 
     /* ---------- ship capacity ---------- */
