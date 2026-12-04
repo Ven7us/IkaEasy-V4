@@ -4,6 +4,7 @@ import Parent from './dummy.js';
 import { execute_js } from '../../../utils.js';
 import { hideoutCities, getHideout, loadHideout } from '../../../data/espionage.js';
 import * as EmpireCache from '../../../data/empireCache.js';
+import * as EmpireRefresh from '../../../data/empireRefresh.js';
 
 // Spies tab: read-only overview of every Spy hideout. Sending or recalling spies stays in the game's own window.
 class Module extends Parent {
@@ -17,6 +18,7 @@ class Module extends Parent {
         // stored data first, then only stale hideouts are re-read; captured / background data redraws in place
         this.cacheEvent = `change.spy${_.uniqueId()}`;
         EmpireCache.on(this.cacheEvent, () => !this.destroyed && this.requestDraw());
+        EmpireRefresh.events.on(`status.${this.cacheEvent.split('.')[1]}`, () => !this.destroyed && this.requestDraw());
         EmpireCache.init().then(() => !this.destroyed && this.loadAll(false));
     }
 
@@ -31,17 +33,26 @@ class Module extends Parent {
         if (this.loading) {
             return;
         }
+        // With background refresh on, stale hideouts are left to it; only never-loaded ones are read here.
+        const bg = !force && EmpireRefresh.enabled();
+        const todo = hideoutCities().filter(c => c.position !== null && !(bg && getHideout(c.id) && getHideout(c.id).at));
+        if (bg) {
+            EmpireRefresh.soon();
+        }
+        if (!todo.length) {
+            this.requestDraw();
+            return;
+        }
+
         this.loading = true;
         this.requestDraw();
         try {
-            for (const city of hideoutCities()) {
+            for (const city of todo) {
                 if (this.destroyed) {
                     return;
                 }
-                if (city.position !== null) {
-                    await loadHideout(city, force);
-                    this.requestDraw();
-                }
+                await loadHideout(city, force);
+                this.requestDraw();
             }
         } catch (e) {
             console.error('[IkaEasy Spies]', e);
@@ -90,7 +101,7 @@ class Module extends Parent {
             totals,
             lastUpdated: oldest ? `${new Date(oldest).toLocaleTimeString()} (${EmpireCache.ago(oldest)})` : null,
             stale: !!oldest && EmpireCache.isStale(oldest),
-            updating: updating && !this.loading,
+            updating: (updating || (!!oldest && EmpireCache.isStale(oldest) && EmpireRefresh.isRefreshing())) && !this.loading,
             selectedCityId: Front.data.cities.selectedCityId
         });
     }
@@ -125,6 +136,7 @@ class Module extends Parent {
     onDestroy() {
         this.destroyed = true;
         EmpireCache.off(this.cacheEvent);
+        EmpireRefresh.events.off(`status.${this.cacheEvent.split('.')[1]}`);
     }
 }
 

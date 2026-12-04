@@ -1,10 +1,8 @@
 import Parent from './dummy.js';
 import Tooltip from '../../../helper/tooltip.js';
 import * as EmpireCache from '../../../data/empireCache.js';
+import * as EmpireRefresh from '../../../data/empireRefresh.js';
 import { refreshCity, refreshPalace, isCityRefreshing } from '../../../data/empireRefresh.js';
-
-// The palace (government) is re-read once per page load and on every manual refresh.
-let palaceReadThisPage = false;
 
 class Module extends Parent {
     loaderEl = '#empire_sync';
@@ -13,6 +11,10 @@ class Module extends Parent {
 
         this.syncing = false;
         this.requestDraw = _.throttle(() => this.draw(), 500);
+
+        // the background loop (started on page load) fills the rows in place while this tab is open
+        this.statusEvent = `status.res${_.uniqueId()}`;
+        EmpireRefresh.events.on(this.statusEvent, () => !this.destroyed && this.requestDraw());
     }
 
     init() {
@@ -48,7 +50,7 @@ class Module extends Parent {
             selectedCityId: this._data.cities.selectedCityId,
             manager: Front.ikaeasyData,
             rows,
-            syncing: this.syncing,
+            syncing: this.syncing || EmpireRefresh.isRefreshing(),
             staleCount: stale,
             lastUpdated: oldest ? EmpireCache.ago(oldest) : null
         };
@@ -58,7 +60,12 @@ class Module extends Parent {
 
     afterFirstRender() {
         this.startDrawTimer();
-        this.syncAll(false);
+        if (EmpireRefresh.enabled()) {
+            // stale cities are left to the background loop: show what is stored, marked "updating"
+            EmpireRefresh.soon();
+        } else {
+            this.syncAll(false);
+        }
     }
 
     /**
@@ -72,7 +79,7 @@ class Module extends Parent {
         }
 
         const cities = Front.ikaeasyData.ownCities.filter(c => force || EmpireCache.isStale(c.get('updatingTime')));
-        const palace = force || !palaceReadThisPage;
+        const palace = force || EmpireRefresh.palaceNeeded();
         if (!cities.length && !palace) {
             return;
         }
@@ -96,7 +103,7 @@ class Module extends Parent {
         }
 
         if (palace && !this.destroyed) {
-            palaceReadThisPage = true;
+            EmpireRefresh.markPalaceRead();
             try {
                 await refreshPalace();
             } catch (e) {
@@ -170,6 +177,7 @@ class Module extends Parent {
 
     onDestroy() {
         this.destroyed = true;
+        EmpireRefresh.events.off(this.statusEvent);
         Tooltip.hide();
     }
 }

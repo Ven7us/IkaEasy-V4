@@ -4,6 +4,7 @@ import Parent from './dummy.js';
 import { execute_js } from '../../../utils.js';
 import { Buildings } from '../../../const.js';
 import * as EmpireCache from '../../../data/empireCache.js';
+import * as EmpireRefresh from '../../../data/empireRefresh.js';
 import {
     LAND_UNITS, NAVY_UNITS, unitName, missionLabel, GAME_UNIT_CLASSES, Relationship, emptyUnits, sumUnits,
     getLocations, loadGarrison, getGarrison, loadMovements, getMovements, stationedEventIds,
@@ -127,6 +128,7 @@ class Module extends Parent {
         // Data captured from the game or refreshed in the background also lands here.
         this.cacheEvent = `change.mil${_.uniqueId()}`;
         EmpireCache.on(this.cacheEvent, () => !this.destroyed && this.requestDraw());
+        EmpireRefresh.events.on(`status.${this.cacheEvent.split('.')[1]}`, () => !this.destroyed && this.requestDraw());
         EmpireCache.init().then(() => {
             if (!this.destroyed) {
                 this.requestDraw();
@@ -168,16 +170,30 @@ class Module extends Parent {
 
     ensureLoaded(subtab, force = false) {
         const withRedraw = p => p.then(() => !this.destroyed && this.requestDraw());
+        // With background refresh on, stale entries are left to it (stored data stays on screen, marked
+        // "updating" while it is re-read); only what was never loaded is read here.
+        const bg = !force && EmpireRefresh.enabled();
+        const needed = e => !bg || !(e && e.at);
+        if (bg) {
+            EmpireRefresh.soon();
+            if (!this.subtabEntries(subtab).some(needed)) {
+                return;
+            }
+        }
 
         switch (subtab) {
             case 'overview':
                 this.run('overview', async () => {
-                    withRedraw(loadMovements(force));
+                    if (needed(getMovements())) {
+                        withRedraw(loadMovements(force));
+                    }
                     for (const loc of getLocations()) {
                         if (this.destroyed) {
                             return;
                         }
-                        await withRedraw(loadGarrison(loc, force));
+                        if (needed(getGarrison(loc.id))) {
+                            await withRedraw(loadGarrison(loc, force));
+                        }
                     }
                 });
                 break;
@@ -188,19 +204,29 @@ class Module extends Parent {
                         if (this.destroyed) {
                             return;
                         }
-                        await withRedraw(loadProduction(loc.id, force));
+                        if (needed(getProduction(loc.id))) {
+                            await withRedraw(loadProduction(loc.id, force));
+                        }
                     }
                 });
                 break;
 
             case 'movements':
-                this.run('movements', () => withRedraw(loadMovements(force)));
+                this.run('movements', async () => {
+                    if (needed(getMovements())) {
+                        await withRedraw(loadMovements(force));
+                    }
+                });
                 break;
 
             case 'battles':
                 this.run('battles', async () => {
-                    await withRedraw(loadMovements(force));
-                    await withRedraw(loadCombats(force));
+                    if (needed(getMovements())) {
+                        await withRedraw(loadMovements(force));
+                    }
+                    if (needed(getCombats())) {
+                        await withRedraw(loadCombats(force));
+                    }
                 });
                 break;
         }
@@ -230,8 +256,25 @@ class Module extends Parent {
         _.assign(data, vm);
         data.lastUpdated = data.lastUpdatedTs ? `${formatClock(data.lastUpdatedTs)} (${EmpireCache.ago(data.lastUpdatedTs)})` : null;
         data.stale = !!data.lastUpdatedTs && EmpireCache.isStale(data.lastUpdatedTs);
-        data.updating = !data.loading && this.subtabUpdating(ui.subtab);
+        // a background cycle that will reach this sub-tab's stale data also counts as "updating"
+        data.updating = !data.loading && (this.subtabUpdating(ui.subtab) || (data.stale && EmpireRefresh.isRefreshing()));
         await callback(data);
+    }
+
+    subtabEntries(subtab) {
+        const locations = getLocations();
+        switch (subtab) {
+            case 'overview':
+                return [getMovements()].concat(locations.map(l => getGarrison(l.id)));
+            case 'production':
+                return locations.filter(l => l.relationship === Relationship.OWN).map(l => getProduction(l.id));
+            case 'movements':
+                return [getMovements()];
+            case 'battles':
+                return [getMovements(), getCombats()];
+        }
+
+        return [];
     }
 
     // Something of this sub-tab is being re-read (background refresh or a retry) while cached data is shown.
@@ -667,6 +710,7 @@ class Module extends Parent {
         this.destroyed = true;
         clearInterval(this.tick);
         EmpireCache.off(this.cacheEvent);
+        EmpireRefresh.events.off(`status.${this.cacheEvent.split('.')[1]}`);
     }
 }
 

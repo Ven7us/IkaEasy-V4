@@ -1,8 +1,11 @@
 /**
  * Gentle background refresh for the Empire Manager, so it can open with current data.
  *
+ *  - starts by itself when the game page loads (after a random 20-60 s, so it never competes with the game's
+ *    own loading), not when the Empire Manager is opened; opening it only brings a pending start forward
  *  - runs only while this game tab is visible and the setting is on (Options: empire_bg_refresh)
- *  - refreshes only what is older than the interval (empire_bg_refresh_interval, minutes)
+ *  - refreshes only what is older than the interval (empire_bg_refresh_interval, minutes), oldest first;
+ *    views the player opens meanwhile are captured passively and count as fresh
  *  - one read-only view request at a time through the shared queue, 1.5-4 s random pause between them,
  *    and only after the game itself has been quiet for a few seconds (the player or another open tab may be acting)
  *  - military / spy data is refreshed only for sections that were loaded at least once
@@ -21,7 +24,10 @@ import {
 import { hideoutCities, getHideout, loadHideout } from './espionage.js';
 
 const TICK = 30 * 1000;
-const FIRST_TICK = 8 * 1000;
+const FIRST_MIN = 20 * 1000;
+const FIRST_MAX = 60 * 1000;
+const SOON_MIN = 3000;
+const SOON_MAX = 6000;
 const GAP_MIN = 1500;
 const GAP_MAX = 4000;
 const GAME_IDLE = 4000;
@@ -33,8 +39,10 @@ const tabToken = `${_.now()}-${Math.random().toString(36).slice(2)}`;
 const attempts = {};        // task key -> last attempt
 const cityRefreshes = {};   // cityId -> running promise
 let started = false;
+let firstTickDone = false;
 let running = false;
 let timer = null;
+let palaceReadThisPage = false;
 let status = { state: 'idle', left: 0 };
 
 function delay(ms) {
@@ -58,8 +66,11 @@ export function getStatus() {
     if (!enabled()) {
         return { state: 'off', left: 0 };
     }
+    if (document.hidden) {
+        return { state: 'paused', left: 0 };
+    }
 
-    return document.hidden ? { state: 'paused', left: 0 } : status;
+    return !firstTickDone && status.state === 'idle' ? { state: 'waiting', left: 0 } : status;
 }
 
 /* ------------------------------------------------------------------ */
@@ -108,18 +119,32 @@ export function refreshCity(cityId, pace) {
 }
 
 /** Re-reads the capital's palace (government form), if its position is known. */
-export function refreshPalace() {
+export function refreshPalace(pace) {
     const capital = Front.ikaeasyData.getCapitalCity();
     const palace = capital && capital.buildings && capital.buildings.palace && capital.buildings.palace[0];
     if (!palace) {
         return Promise.resolve();
     }
 
-    return refreshView({ view: 'palace', cityId: capital.cityId, position: palace.position });
+    return refreshView({ view: 'palace', cityId: capital.cityId, position: palace.position }, pace);
 }
 
 export function isCityRefreshing(cityId) {
     return !!cityRefreshes[parseInt(cityId)];
+}
+
+/** The palace (government) is re-read once per page load, by the background loop or the Resources tab. */
+export function palaceNeeded() {
+    return !palaceReadThisPage;
+}
+
+export function markPalaceRead() {
+    palaceReadThisPage = true;
+}
+
+/** True while a background cycle runs: the Empire Manager then shows cached data marked "updating". */
+export function isRefreshing() {
+    return running && status.state === 'refreshing';
 }
 
 /* ------------------------------------------------------------------ */
@@ -197,7 +222,14 @@ function collectTasks() {
         });
     }
 
-    return _.sortBy(tasks, 'at');
+    const ordered = _.sortBy(tasks, 'at');
+
+    // once per page, after the stale data (government changes rarely)
+    if (palaceNeeded() && !attempts.palace) {
+        ordered.push({ key: 'palace', at: now, run: () => { markPalaceRead(); return refreshPalace(bgPace()); } });
+    }
+
+    return ordered;
 }
 
 /* ------------------------------------------------------------------ */
@@ -291,6 +323,7 @@ async function runCycle() {
 
         done++;
         tasks = collectTasks();
+        setStatus('refreshing', tasks.length);
     }
 
     return done;
@@ -298,7 +331,9 @@ async function runCycle() {
 
 async function tick() {
     timer = null;
+    firstTickDone = true;
     if (running || !canContinue() || !Front.ikaeasyData || !EmpireCache.isReady()) {
+        events.emit('status', [getStatus()]);
         schedule(TICK);
         return;
     }
@@ -332,11 +367,16 @@ function onVisibility() {
         releaseLease();
         events.emit('status', [getStatus()]);
     } else {
-        schedule(_.random(2000, 5000));
+        // a page loaded in a background tab still waits the full start delay once it is shown
+        schedule(firstTickDone ? _.random(2000, 5000) : _.random(FIRST_MIN, FIRST_MAX));
+        events.emit('status', [getStatus()]);
     }
 }
 
-/** Starts the loop once per page. It does nothing while the setting is off or the tab is hidden. */
+/**
+ * Starts the loop once per page (called from navigation on page load). The first run waits a random
+ * 20-60 s. It does nothing while the setting is off or the tab is hidden.
+ */
 export function start() {
     if (started) {
         return;
@@ -344,7 +384,18 @@ export function start() {
 
     started = true;
     document.addEventListener('visibilitychange', onVisibility);
-    schedule(FIRST_TICK + _.random(0, 4000));
+    schedule(_.random(FIRST_MIN, FIRST_MAX));
+}
+
+/** The Empire Manager was opened: if the first run is still waiting, start it in a few seconds instead. */
+export function soon() {
+    if (!started || firstTickDone || running || !canContinue()) {
+        return;
+    }
+
+    clearTimeout(timer);
+    timer = null;
+    schedule(_.random(SOON_MIN, SOON_MAX));
 }
 
 /** Settings changed: re-check soon. */
