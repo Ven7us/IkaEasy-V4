@@ -12,7 +12,9 @@ window.addEventListener('message', function (event) {
                 event.source.postMessage({ type: 'FROM_IKAEASY_V3', cmd: 'sandbox', subType: 'tpl_ready', form: {key: event.data.data.key, result: result, path: event.data.data.path} }, event.origin);
             } else if (event.data.subType === 'set_params') {
 
-                PARAMS = _.merge(PARAMS, event.data.data);
+                // every sender passes whole values; a deep merge of all game data on each update only costs time
+                // and keeps keys the game no longer sends
+                Object.assign(PARAMS, event.data.data);
                 setLang(PARAMS.lang);
             }
         }

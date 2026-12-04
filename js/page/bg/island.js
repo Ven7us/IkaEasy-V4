@@ -15,6 +15,8 @@ class Island extends Parent {
         this.colorizeIt();
 
         if (this.options.get('island_details', true)) {
+            // the island view can stay in the page between visits: replace the level badges, don't add more
+            $('.ikaeasy_watcher_island').remove();
             $('#islandresource').append($(`<div class="ikaeasy_watcher build_blue ikaeasy_watcher_island ikaeasy_watcher-wood"><div class="ikaeasy_watcher_circle">${this.island.wood}</div></div>`));
             $('#islandtradegood').append($(`<div class="ikaeasy_watcher build_blue ikaeasy_watcher_island ikaeasy_watcher-tradegood"><div class="ikaeasy_watcher_circle">${this.island.tradegood}</div></div>`));
             $('#islandwonder').append($(`<div class="ikaeasy_watcher build_blue ikaeasy_watcher_island ikaeasy_watcher-wonder"><div class="ikaeasy_watcher_circle">${this.island.wonder}</div></div>`));

@@ -78,11 +78,12 @@ class Page extends Parent {
         if (this.options.get('units_max', true)) {
             this.addMaxValue();
 
-            $('.forminput input.textfield').on('change input', () => {
+            // init() runs on every game update: replace these handlers, don't stack them
+            $('.forminput input.textfield').off('.iemax').on('change.iemax input.iemax', () => {
                 this.updateMaxUnits();
             });
 
-            $('.sliderinput').mouseup(() => {
+            $('.sliderinput').off('mouseup.iemax').on('mouseup.iemax', () => {
                 this.updateMaxUnits();
             });
         }

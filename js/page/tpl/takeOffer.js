@@ -46,7 +46,8 @@ class Page extends Parent {
 
     updateMovements() {
         let $form = $('#transportForm');
-        $form.on('submit', () => {
+        // init() runs on every game update: one handler, or one send was recorded as several movements
+        $form.off('submit.ikaeasy').on('submit.ikaeasy', () => {
             let elements = $form[0].elements;
             let data = {
                 id: -_.now(),

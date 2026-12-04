@@ -3,6 +3,8 @@ import Parent from './dummy.js';
 
 class Page extends Parent {
     async init() {
+        // init() runs on every game update: drop the previous run's handlers (they hold removed marker menus)
+        $(document).off('.page');
         await this.addMarker('ally');
         await this.addMarker('player');
     }

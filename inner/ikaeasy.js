@@ -9,7 +9,9 @@
         }
     });
 
-    const CONSOLE_ENABLED = true;
+    // Debug only. When on, this restores the console the game silences, so the game's own verbose logging (full
+    // datasets on every request) runs again, and Chrome keeps every logged object alive: gigabytes in long sessions.
+    const CONSOLE_ENABLED = false;
 
     if (CONSOLE_ENABLED) {
         var i = document.createElement('iframe');

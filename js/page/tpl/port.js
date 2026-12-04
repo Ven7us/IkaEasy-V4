@@ -81,7 +81,8 @@ class Page extends Parent {
             }
         });
 
-        $trs.find('a.action_icon.abort').click((e) => {
+        // init() runs on every game update: replace the handler, don't stack it
+        $trs.find('a.action_icon.abort').off('click.ieabort').on('click.ieabort', (e) => {
             e.preventDefault();
             let $a = $(e.currentTarget);
             let href = $a.attr('href');

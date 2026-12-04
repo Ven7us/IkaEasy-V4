@@ -30,7 +30,8 @@ class World extends Parent {
 
 
     islandsTimeTravel() {
-        $('.islandTile, #mapCoordInput .submitButton').on('click', () => {
+        // init() runs on every game update and the game reuses its tiles: replace the handler, don't stack it
+        $('.islandTile, #mapCoordInput .submitButton').off('click.ietravel').on('click.ietravel', () => {
             this.showTravelTime();
         });
 

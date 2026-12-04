@@ -64,6 +64,9 @@ V4 continues **IkaEasy V3 3.1.0.24**, the last version published on the Chrome W
 ### Other
 - A master switch to turn off all desktop notifications.
 - No more console errors when opening game windows IkaEasy has no page module for.
+- **Memory leaks fixed** (most were already in 3.1.0.24): long sessions no longer pile up memory. The game's own
+  debug logging is no longer switched back on, closed windows and old city/island/map views are released, and
+  handlers, timers and map observers are replaced instead of being added again on every game update.
 - Also works when the game is opened from a local address (127.0.0.1 / localhost).
 - Privacy: island and map data is no longer uploaded to third-party sites.
 

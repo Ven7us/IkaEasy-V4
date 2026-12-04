@@ -56,7 +56,8 @@ class Win extends Event {
     }
 
     remove() {
-        $(document).on('.esc');
+        // without this every window ever opened stays in memory through its Escape handler
+        $(document).off('keydown.esc');
         this.$el.remove();
 
         activeWindow = null;

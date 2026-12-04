@@ -23,7 +23,11 @@ class Dummy extends Parent {
         super();
 
         this.__inited = false;
-        this.#init();
+        this.__destroyed = false;
+        // refresh() waits for this; a step that fails must not leave the page "not ready" forever
+        this.__ready = this.#init().catch((e) => console.error('[IkaEasy] page setup failed:', e)).then(() => {
+            this.__inited = true;
+        });
     }
 
     async #init() {
@@ -67,10 +71,20 @@ class Dummy extends Parent {
      * Дабы из перезаписываемой функции не дергать родительскую функцию
      */
     refresh() {
+        if (this.__destroyed) {
+            return;
+        }
+
+        // Used to poll every 30 ms until setup finished. If setup failed it never did, and each game update
+        // started one more endless loop. Now one refresh waits for setup, the updates in between are merged.
         if (!this.__inited) {
-            setTimeout(() => {
-                this.refresh();
-            }, 30);
+            if (!this.__refreshPending) {
+                this.__refreshPending = true;
+                this.__ready.then(() => {
+                    this.__refreshPending = false;
+                    this.refresh();
+                });
+            }
             return;
         }
 
@@ -412,9 +426,12 @@ class Dummy extends Parent {
     }
 
     initCityHotkeys() {
-        if (!this.options.get('city_hotkeys', true)) {
+        if (this.__destroyed || !this.options.get('city_hotkeys', true)) {
             return;
         }
+
+        // setup is async: a page switched away from before it finished must not leave its handlers behind
+        $(document).off('.hotkeys');
 
         const hotkeys = [49, 50, 51, 52, 53, 54, 55, 56, 57, 48, 189, 187];
         let stopShortcut = false;
@@ -483,6 +500,9 @@ class Dummy extends Parent {
     }
 
     destroy() {
+        // a new page object is made on every city / island / world map switch: drop this one's document handlers
+        this.__destroyed = true;
+        $(document).off('.hotkeys');
         super.destroy();
     }
 

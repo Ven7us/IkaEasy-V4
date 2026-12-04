@@ -8,7 +8,8 @@ class Page extends Parent {
 
         let $js_msgTextConfirm = $('#js_islandMsgTextInput');
         $js_msgTextConfirm.attr('placeholder', LANGUAGE.getLocalizedString('dummy_message_placeholder'));
-        $js_msgTextConfirm.on('keydown', (e) => {
+        // one Ctrl+Enter handler, however often init() runs
+        $js_msgTextConfirm.off('keydown.iesend').on('keydown.iesend', (e) => {
             if ((e.keyCode === 13) && (e.ctrlKey || e.metaKey)) {
                 $('#tab_diplomacyIslandBoard input[type="submit"]').click();
             }

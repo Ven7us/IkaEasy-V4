@@ -10,9 +10,12 @@ class Module extends Parent {
     }
 
     async islandsSearch() {
-        if ($('#ikaeasy_islandsSearch').length) {
+        // a panel left by an earlier world map visit belongs to a destroyed page: rebuild it with this one
+        const $old = $('#ikaeasy_islandsSearch');
+        if ($old.length && !$old.attr('data-ie-stale')) {
             return;
         }
+        $old.remove();
 
         const db = Db.db();
         const tpl = await this.render('worldmap-islandSearch', { db: db, resources: TradeGoodOrdinals });
@@ -46,7 +49,7 @@ class Module extends Parent {
             this._observer.disconnect();
         }
         const changed = new Set();
-        let timer = null;
+        clearTimeout(this._observerTimer);
         const map = document.getElementById('map1') || document.getElementById('worldmap');
         if (map) {
             this._observer = new MutationObserver((records) => {
@@ -57,8 +60,8 @@ class Module extends Parent {
                     }
                 });
 
-                clearTimeout(timer);
-                timer = setTimeout(() => {
+                clearTimeout(this._observerTimer);
+                this._observerTimer = setTimeout(() => {
                     changed.forEach((tile) => {
                         const $tile = $(tile);
                         if ($tile.hasClass('islandTile') && !$tile.find('.ikaeasy-resource').length) {
@@ -288,6 +291,16 @@ class Module extends Parent {
 
         $island
             .append(`<div class="ikaeasy-resource ikaeasy-resource-wood ikaeasy-b-70 ikaeasy-l-55 ikaeasy-d-n"><div class="ikaeasy-resource-icon ikaeasy-w-24 ikaeasy-h-20" style="background-image: url(/cdn/all/both/resources/icon_wood.png);"></div><span>${wood}</span></div>`)
+    }
+
+    // Leaving the world map: stop watching it. Otherwise each visit left one more observer (and its page) alive.
+    destroy() {
+        if (this._observer) {
+            this._observer.disconnect();
+            this._observer = null;
+        }
+        clearTimeout(this._observerTimer);
+        $('#ikaeasy_islandsSearch').attr('data-ie-stale', '1');
     }
 }
 
