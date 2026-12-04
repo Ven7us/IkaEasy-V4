@@ -175,6 +175,14 @@ class Page extends Parent {
     }
 
     refreshLabels() {
+        // exact amounts first (1,040 with an upgrade shows as "1.04k"); if a row no longer fits, round them ("1k")
+        this.setLabels(3);
+        if (this.labelsOverflow()) {
+            this.setLabels(2);
+        }
+    }
+
+    setLabels(digits) {
         const cap = this.capacity();
         $('#transportGoods .ie-tr-btn').each((i, el) => {
             const $b = $(el);
@@ -183,12 +191,36 @@ class Page extends Parent {
             const sum = freighters ? freighters * cap.freighter : ships * cap.transporter;
             const sign = sum < 0 ? '−' : '+';
 
-            $b.text(Math.abs(ships) === 1 ? sign : sign + shortAmount(Math.abs(sum)));
+            $b.text(Math.abs(ships) === 1 ? sign : sign + shortAmount(Math.abs(sum), digits));
             const amount = `${sign}${fmt(Math.abs(sum))}`;
             $b.attr('title', freighters
                 ? t('transport.one_freighter_load', { AMOUNT: amount })
                 : t(Math.abs(ships) === 1 ? 'transport.one_cargo_ship' : 'transport.n_cargo_ships', { AMOUNT: amount, COUNT: Math.abs(ships) }));
         });
+    }
+
+    // The buttons float right and the game's number field is placed absolutely, so wide labels would
+    // overlap the field (or wrap to a second line) instead of pushing it aside.
+    labelsOverflow() {
+        let overflow = false;
+        $('#transportGoods .ie-tr-amounts').each((i, el) => {
+            const box = el.getBoundingClientRect();
+            const input = $(el).closest('li').find('input.textfield')[0];
+            const field = input ? input.getBoundingClientRect() : null;
+            const $btns = $(el).find('.ie-tr-btn');
+            if (!box.width || !field || !field.width || !$btns.length) {
+                return;
+            }
+
+            const rtl = $('body').hasClass('direction_rtl') || !!$(el).closest('.direction_rtl').length;
+            const overlaps = rtl ? box.right > field.left - 2 : box.left < field.right + 2;
+            const wraps = $btns.last()[0].getBoundingClientRect().top - $btns.first()[0].getBoundingClientRect().top > 2;
+            if (overlaps || wraps) {
+                overflow = true;
+                return false;
+            }
+        });
+        return overflow;
     }
 
     onAmountClick($li, ships, freighters) {
@@ -444,15 +476,16 @@ function fmt(n) {
     return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, sep);
 }
 
-// 500 -> "500", 2500 -> "2.5k", 50000 -> "50k"
-function shortAmount(n) {
+// Up to `digits` significant digits: 500 -> "500", 1040 -> "1.04k" (3) or "1k" (2), 2500 -> "2.5k", 10400 -> "10.4k"
+function shortAmount(n, digits) {
     if (n < 1000) {
         return String(n);
     }
-    if (n < 1000000) {
-        return `${Math.round(n / 100) / 10}k`;
-    }
-    return `${Math.round(n / 100000) / 10}M`;
+
+    const [div, unit] = n < 1000000 ? [1000, 'k'] : [1000000, 'M'];
+    const v = n / div;
+    const decimals = Math.max(0, (digits || 2) - String(Math.floor(v)).length);
+    return `${parseFloat(v.toFixed(decimals))}${unit}`;
 }
 
 // Types a value into one of the game's own number fields and lets the game's handlers validate it

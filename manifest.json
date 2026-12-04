@@ -46,7 +46,7 @@
     "48": "icon/48.png"
   },
   "manifest_version": 3,
-  "name": "IkaEasy V3",
+  "name": "IkaEasy V4",
   "permissions": [
     "tabs",
     "storage",
@@ -59,7 +59,7 @@
       "sandbox.html"
     ]
   },
-  "version": "3.1.0.24",
+  "version": "4.0.0",
   "web_accessible_resources": [
     {
       "matches": [
@@ -76,7 +76,7 @@
         "js/page/*",
         "js/helper/*",
         "js/libs/*",
-        "js/data/*",
+        "js/data/*",
         "js/sandbox/*",
         "js/const.js",
         "js/utils.js",
