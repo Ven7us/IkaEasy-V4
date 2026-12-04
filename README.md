@@ -1,8 +1,79 @@
 # IkaEasy V4
 
-Chrome extension (Manifest V3) for Ikariam, based on IkaEasy 3.1.0.24.
+A Chrome extension (Manifest V3) that makes the Ikariam browser game easier to play: overviews, tooltips and
+shortcuts on top of the game's own screens. It is a convenience tool, not a bot: it never sends actions on its own.
+Everything it loads in the background is read-only, one request at a time with pauses in between.
 
-## Install (unpacked)
+V4 continues **IkaEasy V3 3.1.0.24**, the last version published on the Chrome Web Store.
 
-1. Open `chrome://extensions` and turn on **Developer mode**.
-2. Click **Load unpacked** and select this folder.
+## What's new since 3.1.0.24 (Web Store)
+
+### Empire Manager
+- **Opens instantly with saved data.** Every tab (resources, buildings, military, spies) shows what was stored
+  last time, then refreshes only what is out of date, updating the rows in place. Each world is stored separately.
+- **Background refresh** (Options, on by default). Starts 20-60 s after the game page loads and keeps data
+  newer than a chosen interval (5 min by default, adjustable from 2 to 120 min in the Empire Manager).
+  It runs only while the game tab is visible, waits until the game itself is quiet, and only one open tab
+  per world does the work. A status line shows when data was last updated, how many cities are stale, and
+  has a "Refresh all cities now" button.
+- **Passive updates.** Whenever you open a city's troops, barracks, shipyard, the military advisor, combat
+  reports or a Spy hideout yourself, that same data updates the Empire Manager. No extra requests are made.
+- **Action points** per city (available / total).
+- **Buildings added to the game after 2023** are shown by name instead of being missing.
+
+### New Military tab
+- **Overview:** troops and fleets per location (own cities, occupied towns, allies), with empire totals,
+  units on the move counted separately, filters for location type and land/navy, and expand/collapse.
+- **Troops stationed in allied or occupied towns** are included.
+- **Production:** barracks and shipyard queues for every city, with completion times and idle buildings.
+- **Movements:** incoming hostile, your own armies and fleets, and other movements, with arrival times.
+- **Battles:** running land and sea battles and the latest battle reports, with links into the game.
+- All unit types, including **Spartans** and every ship type, read from the game so new units are counted correctly.
+
+### New Spies tab
+- Spy hideout of every city: spies possible, defending at home, on a mission, in training, and a list of
+  spies abroad with their target.
+
+### Building costs that match the game
+- Upgrade costs come from the game itself (the upgrade window, or the game's cost table with your reductions),
+  instead of the old built-in table from before game update 13.0.2. The tooltip says where each number came from.
+- Reduction buildings are capped at 50 %, as the game does since 13.0. Chronos' Forge is shown.
+- The upgrade and demolish shortcuts work again (the old game actions behind them no longer exist).
+
+### Transport screen
+- **Amount buttons count in cargo ships**: −1 / +1 ship, +2, +4, +10 ships and +1 Freighter load, using the
+  real capacity per ship from the game. That includes your workshop upgrades and the "capacity per ship"
+  slider (e.g. +1.04k instead of +1k with one upgrade). A partly loaded ship is topped up first.
+- **Max arrow loads full ships**: 16,254 wood becomes 16,000 (32 ships at 500 each), so no ship sails half-empty.
+  Click it again to load the exact remainder.
+- Shows the capacity per cargo ship and Freighter. When cargo space runs out it says so, and offers to add the
+  Freighters needed.
+- The cargo ship and Freighter choice stays visible; only the premium (ambrosia) ships are hidden.
+
+### World map and travel times
+- Sailing times use this world's real speed, measured from the game's own transport screen, instead of a fixed
+  formula. Until it is measured, times are marked as an estimate.
+- The island search works again in current browsers, and keeps working when the optional external
+  mine/wonder level service is down.
+
+### Language
+- Choose IkaEasy's language in Options, or leave it on Automatic (server address, then the game page).
+- A text missing from a translation shows in English instead of blank. Updated English, Bulgarian and Russian texts.
+
+### Other
+- A master switch to turn off all desktop notifications.
+- Also works when the game is opened from a local address (127.0.0.1 / localhost).
+- Privacy: island and map data is no longer uploaded to third-party sites.
+
+## Install
+
+1. Download this repository (Code → Download ZIP) and unzip it, or clone it.
+2. Open `chrome://extensions` and turn on **Developer mode**.
+3. Click **Load unpacked** and select the folder that contains `manifest.json`.
+
+V4 is installed separately from the Web Store version and does not update itself. Turn the Web Store IkaEasy off
+so the two don't run at the same time. Settings from the Web Store version are not carried over.
+
+## Credits
+
+IkaEasy was created by Vlad Tansky (https://github.com/vltansky/IkaEasy). V4 builds on the 3.1.0.24 release.
