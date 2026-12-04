@@ -19,7 +19,8 @@ V4 continues **IkaEasy V3 3.1.0.24**, the last version published on the Chrome W
 - **Passive updates.** Whenever you open a city's troops, barracks, shipyard, the military advisor, combat
   reports or a Spy hideout yourself, that same data updates the Empire Manager. No extra requests are made.
 - **Action points** per city (available / total).
-- **Buildings added to the game after 2023** are shown by name instead of being missing.
+- **Buildings added to the game after 2023** (Dockyard, Shrine of the Gods, Chronos' Forge) are shown with the
+  game's own icons instead of being missing.
 
 ### New Military tab
 - **Overview:** troops and fleets per location (own cities, occupied towns, allies), with empire totals,
@@ -62,6 +63,7 @@ V4 continues **IkaEasy V3 3.1.0.24**, the last version published on the Chrome W
 
 ### Other
 - A master switch to turn off all desktop notifications.
+- No more console errors when opening game windows IkaEasy has no page module for.
 - Also works when the game is opened from a local address (127.0.0.1 / localhost).
 - Privacy: island and map data is no longer uploaded to third-party sites.
 

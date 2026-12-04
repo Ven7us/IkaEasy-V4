@@ -13,6 +13,26 @@ import { initPassiveCapture } from './data/passiveCapture.js';
 import { noteGameActivity } from './helper/gameActivity.js';
 import sandbox from './sandbox.js';
 
+// Page modules that exist in js/page/<path>/. Game windows without one (new buildings like the Shrine of the Gods)
+// are skipped instead of importing a missing file, which Chrome reports as an error. Add new page files here.
+const PAGE_MODULES = {
+  tpl: new Set([
+    'abolishCity', 'academy', 'barbarianVillage', 'barracks', 'blockade', 'buildingGround', 'cityDetails',
+    'cityMilitary', 'colonize', 'culturalPossessions_assign', 'defendCity', 'defendPort', 'deployment',
+    'diplomacyAdvisor', 'diplomacyAdvisorArchive', 'diplomacyAdvisorArchiveOutBox', 'diplomacyAdvisorOutBox',
+    'diplomacyAdvisorSearchUser', 'diplomacyAlly', 'diplomacyAllyInfo', 'diplomacyAllyMemberlist',
+    'diplomacyAllySearch', 'diplomacyIslandBoard', 'diplomacyTreaty', 'dummy', 'finances', 'highscore',
+    'highscoreAlly', 'ignoreList', 'militaryAdvisor', 'militaryAdvisorCombatList', 'militaryAdvisorReportView',
+    'militaryAdvisorWarList', 'museum', 'occupy', 'options', 'optionsAccount', 'optionsIPSharing',
+    'optionsNotification', 'palace', 'plunder', 'port', 'researchAdvisor', 'resource', 'safehouse', 'sendIKMessage',
+    'shipyard', 'takeOffer', 'tavern', 'temple', 'townHall', 'tradeAdvisor', 'tradeRoutes', 'tradegood', 'transport',
+    'warehouse', 'wonder'
+  ]),
+  bg: new Set([
+    'city', 'dummy', 'island', 'worldmap_iso'
+  ])
+};
+
 class Navigation extends Event {
     constructor() {
         super();
@@ -136,8 +156,8 @@ class Navigation extends Event {
     }
 
     async initPage(name, path) {
-        if (typeof name !== 'string') {
-            return;
+        if ((typeof name !== 'string') || !PAGE_MODULES[path] || !PAGE_MODULES[path].has(name)) {
+            return null;
         }
 
         try {
